@@ -1,4 +1,4 @@
-// Knight's Vigil v0.1.0 — bot harness (anti-slop gates).
+// Knight's Vigil v0.2.0 — bot harness (anti-slop gates).
 // Run: node tests/bot.js
 //
 // Gates:
@@ -12,9 +12,9 @@
 //    board is the skill, beelining is not.
 //  - Spam bots lose every board: one fixed leap-offset forever.
 //  - Random-leap bot (uniform random legal leap each turn, 50 seeds
-//    per board) wins 0/50 on every board: budgets sit at par+9 so
+//    per board) wins 0/50 on every board: budgets sit at par+6 so
 //    flailing spends the torch before luck can light every shrine
-//    and come home (verified 0/50 per board during M1 tuning).
+//    and come home (verified 0/50 per board during M2 tuning).
 import { BOARDS, LEAPS, startRun, leap, solve, legalLeaps, mulberry32 } from '../physics.js';
 
 let failed = 0;

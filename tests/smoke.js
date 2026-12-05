@@ -1,4 +1,4 @@
-// Knight's Vigil v0.1.0 — smoke tests for the pure sim (physics.js).
+// Knight's Vigil v0.2.0 — smoke tests for the pure sim (physics.js).
 // Run: node tests/smoke.js
 import {
   VERSION, SAVE_KEY, BOARDS, boardById, parseBoard, createRun, startRun, leap,
@@ -15,24 +15,27 @@ function check(name, cond, extra) {
 }
 
 console.log('smoke: Knight\'s Vigil ' + VERSION);
-check('version is 0.1.0', VERSION === '0.1.0', VERSION);
+check('version is 0.2.0', VERSION === '0.2.0', VERSION);
 check('save key is knight-vigil-save-v1', SAVE_KEY === 'knight-vigil-save-v1', SAVE_KEY);
 
 // --- board data sanity -----------------------------------------------------------
-check('3 boards defined (M1)', BOARDS.length === 3);
+check('12 boards defined (M2)', BOARDS.length === 12);
 check('solver pars strictly increasing (difficulty curve)',
   BOARDS.every((b, i) => i === 0 || b.parLeaps > BOARDS[i - 1].parLeaps),
   BOARDS.map((b) => b.parLeaps).join(','));
-check('pars are 4/10/14', BOARDS.map((b) => b.parLeaps).join(',') === '4,10,14',
+check('pars are 4/10/14/16/18/20/22/24/26/28/30/32', BOARDS.map((b) => b.parLeaps).join(',') === '4,10,14,16,18,20,22,24,26,28,30,32',
   BOARDS.map((b) => b.parLeaps).join(','));
-check('M1: depth systems seeded but off (flasks disabled, rivals cold)',
+check('M2: depth systems still seeded but off (flasks disabled, rivals cold — M4 unlocks)',
   BOARDS.every((b) => b.flasksEnabled === false && b.rivalSchedule === null));
-check('M1: rival + flask seeds are drawn on boards 2-3',
-  boardById(2).rivals.length >= 1 && boardById(2).flaskStarts.length >= 1
-  && boardById(3).rivals.length >= 1 && boardById(3).flaskStarts.length >= 1);
+check('M2: rival + flask seeds are drawn on boards 2-12 (2 rivals on boards 10-12)',
+  BOARDS.slice(1).every((b) => b.rivals.length >= 1 && b.flaskStarts.length >= 1)
+  && BOARDS.slice(9).every((b) => b.rivals.length >= 2 && b.flaskStarts.length >= 2));
+check('M2: terrace grows with the curve (8x8 x6, 9x9 x2, 10x10 x3, 12x12 x1)',
+  BOARDS.map((b) => `${b.cols}x${b.rows}`).join(',') === '8x8,8x8,8x8,8x8,8x8,8x8,9x9,9x9,10x10,10x10,10x10,12x12',
+  BOARDS.map((b) => `${b.cols}x${b.rows}`).join(','));
 for (const board of BOARDS) {
   check(`board ${board.id} ${board.name}: budget above par`, board.budget > board.parLeaps, `budget=${board.budget} par=${board.parLeaps}`);
-  check(`board ${board.id}: budget reaches the B band (par+9 ≤ budget)`, board.budget >= board.parLeaps + 9);
+  check(`board ${board.id}: budget is par+6 (M2 tightening; B band reachable at par+5..6)`, board.budget === board.parLeaps + 6, `budget=${board.budget} par=${board.parLeaps}`);
   check(`board ${board.id}: shrines present`, board.shrineStarts.length >= 1, `shrines=${board.shrineStarts.length}`);
   const run = startRun(board.id);
   check(`board ${board.id}: starting state is NOT won (no-input loses)`,
@@ -164,7 +167,7 @@ for (const board of BOARDS) {
     run2.phase === 'won' && run2.torch === 0, `phase=${run2.phase} torch=${run2.torch}`);
 }
 {
-  // Ranks: S ≤ par+2, A ≤ par+8, B otherwise.
+  // Ranks: S ≤ par+1, A ≤ par+4, B otherwise (M2 tightening).
   const mk = (extra) => {
     const run = startRun(1);
     const sol = solve(run.board);
@@ -173,10 +176,10 @@ for (const board of BOARDS) {
     return run;
   };
   check('rank S at par', rankFor(mk(0)) === 'S');
-  check('rank S at par+2', rankFor(mk(2)) === 'S');
-  check('rank A at par+3', rankFor(mk(3)) === 'A');
-  check('rank A at par+8', rankFor(mk(8)) === 'A');
-  check('rank B at par+9', rankFor(mk(9)) === 'B');
+  check('rank S at par+1', rankFor(mk(1)) === 'S');
+  check('rank A at par+2', rankFor(mk(2)) === 'A');
+  check('rank A at par+4', rankFor(mk(4)) === 'A');
+  check('rank B at par+5', rankFor(mk(5)) === 'B');
   check('rank null when not won', rankFor(startRun(1)) === null);
 }
 {

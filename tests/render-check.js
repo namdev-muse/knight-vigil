@@ -1,9 +1,9 @@
-// Knight's Vigil v0.1.0 — headless browser render check.
+// Knight's Vigil v0.2.0 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless browser,
 // and asserts the M1 build by hook and by eye:
 //   - the menu renders over a LIVE demo (a demo knight leaps the
 //     solver route behind the panels), with the version readable,
-//     no engine text, one clear primary Play action, and 3 boards
+//     no engine text, one clear primary Play action, and 12 boards
 //   - Play starts board 1 with the HUD; a real keyboard cursor +
 //     Enter leap, a real square click, and hook leaps all move
 //   - named denied cues: a non-knight square, rubble and off-board
@@ -159,14 +159,18 @@ try {
     const primaries = [...document.querySelectorAll('#menu button.primary')];
     return primaries.length === 1 && primaries[0].id === 'btn-play';
   }));
-  check('menu shows the game version (live version verifiable by eye)', /Knight's Vigil v0\.1\.0/.test(menuText), menuText.slice(0, 200));
+  check('menu shows the game version (live version verifiable by eye)', /Knight's Vigil v0\.2\.0/.test(menuText), menuText.slice(0, 200));
   check('no engine text on the player-facing menu', !/three\.js|webgl/i.test(menuText.replace(/needs WebGL/i, '')));
-  check('menu lists 3 boards (M1)', await page.evaluate(() => window.__vigil.boards().length === 3));
-  check('hook reports version 0.1.0', await page.evaluate(() => window.__vigil.version === '0.1.0'));
-  check('hook certifies pars 4/10/14', await page.evaluate(() => {
+  check('menu lists 12 boards (M2)', await page.evaluate(() => window.__vigil.boards().length === 12));
+  check('hook reports version 0.2.0', await page.evaluate(() => window.__vigil.version === '0.2.0'));
+  check('hook certifies pars 4/10/14/16/18/20/22/24/26/28/30/32 (strictly increasing)', await page.evaluate(() => {
     const bs = window.__vigil.boards();
-    const want = [4, 10, 14];
-    return bs.length === 3 && bs.every((b, i) => b.parLeaps === want[i]);
+    const want = [4, 10, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32];
+    return bs.length === 12 && bs.every((b, i) => b.parLeaps === want[i] && b.budget === want[i] + 6);
+  }));
+  check('hook solver certifies board 12 at par 32 (12x12 finale)', await page.evaluate(() => {
+    const sol = window.__vigil.solution(12);
+    return sol && sol.leaps === 32;
   }));
   const demo1 = await page.evaluate(() => ({ info: window.__vigil.info(), demoBoard: window.__vigil.state.demoBoard }));
   check('live demo runs behind the menu (knight + shrines present)', demo1.info.total >= 1 && demo1.info.knight.x >= 0, JSON.stringify(demo1));
@@ -184,10 +188,10 @@ try {
   await page.click('#btn-boards');
   await page.waitForFunction(() => !document.getElementById('boards').classList.contains('hidden'), null, { timeout: 5000 });
   await page.waitForTimeout(800);
-  check('board select shows 3 board cards', await page.evaluate(() => document.querySelectorAll('#board-grid .level-card').length === 3));
-  check('board 1 unlocked, boards 2-3 locked on a fresh save', await page.evaluate(() => {
+  check('board select shows 12 board cards', await page.evaluate(() => document.querySelectorAll('#board-grid .level-card').length === 12));
+  check('board 1 unlocked, boards 2-12 locked on a fresh save', await page.evaluate(() => {
     const cards = [...document.querySelectorAll('#board-grid .level-card')];
-    return cards.length === 3 && !cards[0].disabled && cards.slice(1).every((c) => c.disabled);
+    return cards.length === 12 && !cards[0].disabled && cards.slice(1).every((c) => c.disabled);
   }));
   await shot(page, 'boards-1280x720.png');
   await page.click('#btn-boards-back');
@@ -201,7 +205,7 @@ try {
     /^Time \d+:\d{2}$/.test(document.getElementById('hud-time').textContent)));
   check('HUD shows current state only (torch biggest, shrines + score, no best/max)', await page.evaluate(() => {
     const hud = document.getElementById('hud').textContent;
-    return !/best|max/i.test(hud) && /TORCH 13/.test(hud) && /Score 0/.test(hud);
+    return !/best|max/i.test(hud) && /TORCH 10/.test(hud) && /Score 0/.test(hud);
   }), await page.evaluate(() => document.getElementById('hud').textContent.slice(0, 200)));
   check('dynamic hint names shrines to light (current state, no oracle)', await page.evaluate(() =>
     /shrine to light|shrines to light/.test(document.getElementById('hud-hint').textContent)),
@@ -217,7 +221,7 @@ try {
   check('music loop runs after Play (audio live, scheduler on)', audio.hasAudio && audio.musicOn && audio.musicPlaying, JSON.stringify(audio));
   check('board 1 starts unwon with full torch', await page.evaluate(() => {
     const i = window.__vigil.info();
-    return i.phase === 'playing' && i.lit === 0 && i.total === 1 && i.leaps === 0 && i.torch === 13;
+    return i.phase === 'playing' && i.lit === 0 && i.total === 1 && i.leaps === 0 && i.torch === 10;
   }));
 
   // Real keyboard leap: cursor from home (1,7) → Right Right Up → (3,6), Enter leaps.
@@ -232,11 +236,11 @@ try {
   await page.waitForFunction(() => window.__vigil.info().leaps === 1, null, { timeout: 5000 });
   const afterKey = await page.evaluate(() => ({ info: window.__vigil.info(), feel: window.__vigil.feel() }));
   check('real keyboard leap moves the knight to (3,6) (leap counted, torch spent)',
-    afterKey.info.knight.x === 3 && afterKey.info.knight.y === 6 && afterKey.info.torch === 12, JSON.stringify(afterKey.info));
+    afterKey.info.knight.x === 3 && afterKey.info.knight.y === 6 && afterKey.info.torch === 9, JSON.stringify(afterKey.info));
   check('leap bundle fires (leap counter + ember particles)',
     afterKey.feel.fxCounts.leap >= 1 && afterKey.feel.particlesAlive >= 3, JSON.stringify(afterKey.feel));
   check('HUD torch gauge follows the leap', await page.evaluate(() =>
-    /TORCH 12/.test(document.getElementById('hud-torch').textContent)));
+    /TORCH 9/.test(document.getElementById('hud-torch').textContent)));
   check('screen-space knight cell projects inside the viewport', await page.evaluate(() => {
     const p = window.__vigil.cellScreen(3, 6);
     return p.x > 0 && p.x < window.innerWidth && p.y > 0 && p.y < window.innerHeight;
@@ -300,7 +304,7 @@ try {
   await page.waitForFunction(() => window.__vigil.info().leaps === 0, null, { timeout: 5000 });
   check('R restarts the board (leaps 0, knight home, full torch)', await page.evaluate(() => {
     const i = window.__vigil.info();
-    return i.knight.x === 1 && i.knight.y === 7 && i.torch === 19;
+    return i.knight.x === 1 && i.knight.y === 7 && i.torch === 16;
   }));
   check('restart bundle fired (counter + named reset toast)', await page.evaluate(() =>
     window.__vigil.feel().fxCounts.restart >= 1 &&
@@ -315,8 +319,8 @@ try {
   const final = await page.evaluate(() => ({ state: window.__vigil.state, info: window.__vigil.info() }));
   check('autopilot (solver) clears board 1 in the real browser', final.info.phase === 'won' && final.state.boardId === 1, JSON.stringify(final.info));
   check('solver route clears at exactly par (4 leaps)', final.info.leaps === 4, JSON.stringify(final.info));
-  check('score at par is 1950 (1000 + 500 + 50×9)', final.info.score === 1950, `score=${final.info.score}`);
-  check('complete screen shows the score', await page.evaluate(() => /Score 1950/.test(document.getElementById('complete-score').textContent)));
+  check('score at par is 1800 (1000 + 500 + 50×6)', final.info.score === 1800, `score=${final.info.score}`);
+  check('complete screen shows the score', await page.evaluate(() => /Score 1800/.test(document.getElementById('complete-score').textContent)));
   check('clear + light bundles fired', await page.evaluate(() => {
     const f = window.__vigil.feel().fxCounts;
     return f.clear >= 1 && f.light >= 1;
@@ -326,14 +330,14 @@ try {
     return a.lift === 2 && a.voices === 2;
   }), JSON.stringify(await page.evaluate(() => window.__vigil.audio())));
   check('complete screen names the score parts', await page.evaluate(() =>
-    /Clear 1000 \+ Shrines 500 \+ Torch left 450 = 1950/.test(document.getElementById('complete-parts').textContent)),
+    /Clear 1000 \+ Shrines 500 \+ Torch left 300 = 1800/.test(document.getElementById('complete-parts').textContent)),
     await page.evaluate(() => document.getElementById('complete-parts').textContent));
   check('complete screen shows rank S at par', await page.evaluate(() => /RANK S/.test(document.getElementById('complete-rank').textContent)));
   check('complete screen names par leaps (rank transparency)', await page.evaluate(() =>
     /4 leaps \(par 4\)/.test(document.getElementById('complete-detail').textContent)),
     await page.evaluate(() => document.getElementById('complete-detail').textContent));
   check('best score saved and board 2 unlocked', await page.evaluate(() =>
-    !!window.__vigil.save.best[1] && window.__vigil.save.best[1].score === 1950 && window.__vigil.save.unlocked >= 2));
+    !!window.__vigil.save.best[1] && window.__vigil.save.best[1].score === 1800 && window.__vigil.save.unlocked >= 2));
   await page.evaluate(() => window.__vigil.autopilot(false));
 
   // Pause focuses Resume; Enter resumes.
@@ -352,7 +356,7 @@ try {
   await page.evaluate(() => window.__vigil.startBoard(1));
   await page.waitForFunction(() => window.__vigil.state.phase === 'playing' && window.__vigil.state.boardId === 1, null, { timeout: 5000 });
   await page.evaluate(() => {
-    for (let i = 0; i < 13; i++) window.__vigil.leap(i % 2 === 0 ? 3 : 1, i % 2 === 0 ? 6 : 7);
+    for (let i = 0; i < 10; i++) window.__vigil.leap(i % 2 === 0 ? 3 : 1, i % 2 === 0 ? 6 : 7);
   });
   await page.waitForFunction(() => window.__vigil.state.phase === 'gameover', null, { timeout: 10000 });
   check('torch-fail bundle fired (fail counter + game-over screen)', await page.evaluate(() =>
@@ -371,7 +375,7 @@ try {
   await page.waitForFunction(() => !document.getElementById('boards').classList.contains('hidden'), null, { timeout: 5000 });
   check('board card shows saved best + RANK badge', await page.evaluate(() => {
     const card = document.querySelectorAll('#board-grid .level-card')[0];
-    return /Best 1950/.test(card.textContent) && /RANK S/.test(card.textContent);
+    return /Best 1800/.test(card.textContent) && /RANK S/.test(card.textContent);
   }), await page.evaluate(() => document.querySelectorAll('#board-grid .level-card')[0].textContent));
   await page.click('#btn-boards-back');
   await page.waitForFunction(() => window.__vigil.state.phase === 'menu', null, { timeout: 5000 });
@@ -386,13 +390,23 @@ try {
   }));
   await shot(page, 'board2-1280x720.png');
 
+  // Late board (M2): the 12x12 finale starts with 8 shrines, par 32.
+  await page.goto(`http://127.0.0.1:${port}/?board=12`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await page.waitForFunction(() => window.__vigil && window.__vigil.state.phase === 'playing' && window.__vigil.state.boardId === 12, null, { timeout: 60000 });
+  check('?board=12 jumps straight into the finale (8 shrines, 12x12, budget 38)', await page.evaluate(() => {
+    const i = window.__vigil.info();
+    const b = window.__vigil.state.run.board;
+    return i.total === 8 && b.cols === 12 && b.rows === 12 && i.budget === 38 && i.torch === 38;
+  }));
+  await shot(page, 'board12-1280x720.png');
+
   await page.goto(`http://127.0.0.1:${port}/?unlock=1`, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await page.waitForFunction(() => window.__vigil && window.__vigil.state.phase === 'menu', null, { timeout: 60000 });
   await page.click('#btn-boards');
   await page.waitForFunction(() => !document.getElementById('boards').classList.contains('hidden'), null, { timeout: 5000 });
   check('?unlock=1 unlocks all board cards', await page.evaluate(() => {
     const cards = [...document.querySelectorAll('#board-grid .level-card')];
-    return cards.length === 3 && cards.every((c) => !c.disabled);
+    return cards.length === 12 && cards.every((c) => !c.disabled);
   }));
   await page.click('#btn-boards-back');
   await page.waitForFunction(() => window.__vigil.state.phase === 'menu', null, { timeout: 5000 });

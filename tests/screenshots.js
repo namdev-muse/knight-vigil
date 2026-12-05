@@ -1,7 +1,8 @@
-// Knight's Vigil v0.1.0 — size sweep screenshots.
+// Knight's Vigil v0.2.0 — size sweep screenshots.
 // Serves the game dir over local HTTP and captures the menu + gameplay
-// at 1280x720, 2560x1080 and 1080x2340 (portrait), plus board 2,
-// board 3 and a fail state at 1280x720 (active-play evidence).
+// at 1280x720, 2560x1080 and 1080x2340 (portrait), plus boards 2,
+// 3, 8 (mid) and 12 (late 12x12) and a fail state at 1280x720
+// (active-play evidence across the 12-board curve).
 // Inspect every shot by eye: no clipped or overlapping elements,
 // no cut-off text, HUD fits. The 1280x720 menu + gameplay shots are
 // also copied to docs/screenshots/ for the README.
@@ -116,10 +117,10 @@ try {
       localStorage.setItem('knight-vigil-save-v1', JSON.stringify({
         version: 1,
         best: {
-          1: { score: 1950, leaps: 4, rank: 'S' },
-          2: { score: 2950, leaps: 10, rank: 'S' },
+          1: { score: 1800, leaps: 4, rank: 'S' },
+          2: { score: 2600, leaps: 10, rank: 'S' },
         },
-        unlocked: 3,
+        unlocked: 12,
         settings: { volume: 0.8, shake: 100, music: true, sfx: true, flash: true, muted: false, textSize: 'normal', contrast: false },
       }));
     });
@@ -159,11 +160,28 @@ try {
       });
       await page.waitForTimeout(900);
       await page.screenshot({ timeout: 300000, path: path.join(SHOTS_DIR, 'board3-1280x720.png') });
+      // Mid board (9x9, 6 shrines) + late finale (12x12, 8 shrines).
+      await page.goto(`http://127.0.0.1:${port}/?board=8`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+      await page.waitForFunction(() => window.__vigil.state.phase === 'playing' && window.__vigil.state.boardId === 8, null, { timeout: 60000 });
+      await page.evaluate(() => {
+        const sol = window.__vigil.solution(8);
+        for (const d of sol.path.slice(0, 10)) window.__vigil.leap(d.x, d.y);
+      });
+      await page.waitForTimeout(900);
+      await page.screenshot({ timeout: 300000, path: path.join(SHOTS_DIR, 'board8-1280x720.png') });
+      await page.goto(`http://127.0.0.1:${port}/?board=12`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+      await page.waitForFunction(() => window.__vigil.state.phase === 'playing' && window.__vigil.state.boardId === 12, null, { timeout: 60000 });
+      await page.evaluate(() => {
+        const sol = window.__vigil.solution(12);
+        for (const d of sol.path.slice(0, 12)) window.__vigil.leap(d.x, d.y);
+      });
+      await page.waitForTimeout(900);
+      await page.screenshot({ timeout: 300000, path: path.join(SHOTS_DIR, 'board12-1280x720.png') });
       // Fail state: pace out the torch, capture the game-over screen.
       await page.goto(`http://127.0.0.1:${port}/?board=1`, { waitUntil: 'domcontentloaded', timeout: 90000 });
       await page.waitForFunction(() => window.__vigil.state.phase === 'playing', null, { timeout: 60000 });
       await page.evaluate(() => {
-        for (let i = 0; i < 13; i++) window.__vigil.leap(i % 2 === 0 ? 3 : 1, i % 2 === 0 ? 6 : 7);
+        for (let i = 0; i < 10; i++) window.__vigil.leap(i % 2 === 0 ? 3 : 1, i % 2 === 0 ? 6 : 7);
       });
       await page.waitForFunction(() => window.__vigil.state.phase === 'gameover', null, { timeout: 10000 });
       await page.waitForTimeout(600);
