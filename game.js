@@ -1,4 +1,4 @@
-// Knight's Vigil v0.1.0 — Three.js presentation layer (M1 core).
+// Knight's Vigil v0.2.0 — Three.js presentation layer (M2: 12 boards).
 // Pure sim lives in physics.js (no DOM, no Three.js). This file owns
 // rendering, input, audio, game feel and the screen stack.
 //
@@ -828,14 +828,14 @@ function renderBoardCards() {
     card.addEventListener('click', () => { playSfx('ui'); startBoardById(board.id); });
     grid.appendChild(card);
   }
-  $('boards-hint').textContent = 'Clear a board to unlock the next. Ranks: S within 2 leaps of par · A within 8 · B any clear.';
+  $('boards-hint').textContent = 'Clear a board to unlock the next. Ranks: S within 1 leap of par · A within 4 · B any clear.';
 }
 
 function updateMenuLines() {
   const cleared = Object.keys(save.best).length;
   $('menu-best').textContent = cleared > 0
     ? `${cleared} of ${BOARDS.length} boards cleared — best scores saved per board.`
-    : 'Three boards to ride. Light every shrine and come home.';
+    : 'Twelve boards to ride. Light every shrine and come home.';
 }
 
 function nextUnclearedId() {

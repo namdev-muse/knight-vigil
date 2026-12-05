@@ -1,4 +1,4 @@
-// Knight's Vigil v0.1.0 — pure simulation core (no DOM, no Three.js).
+// Knight's Vigil v0.2.0 — pure simulation core (no DOM, no Three.js).
 //
 // A 3D knight's-tour shrine puzzle. The ONE verb: LEAP.
 // The lantern knight leaps in knight moves (8 L-shapes) across a
@@ -37,7 +37,7 @@
 // The systems interact (M4): flask routing changes arrival timing
 // vs patrols; patrol timing changes which shrine order is affordable.
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 export const SAVE_KEY = 'knight-vigil-save-v1';
 
 // The 8 knight leaps, clockwise from north-north-east.
@@ -66,9 +66,13 @@ export function mulberry32(seed) {
 //   's' shrine brazier   'f' oil flask (cold seed in M1)
 //   'r' rival knight square (cold statue in M1)
 // parLeaps is certified by the BFS solver below (tests/bot.js
-// replays it through the public leap() hook); budget = par + slack,
-// tuned so a random-leap bot clears 0/50 on every board (the
-// anti-slop gate outranks convenience — Windward Ledger M1 lesson).
+// replays it through the public leap() hook); budget = par + 6
+// (tightened at M2 from par + 9 after the M1 live playtest found
+// 7–9 spare torch too generous), tuned so a random-leap bot clears
+// 0/50 on every board (the anti-slop gate outranks convenience —
+// Windward Ledger M1 lesson). The terrace grows with the curve:
+// boards 1–6 are 8×8, 7–8 are 9×9, 9–11 are 10×10, 12 is 12×12,
+// so solver par climbs 4 → 32 in +2 steps after board 3.
 
 export function parseBoard(def) {
   const rows = def.map.length;
@@ -122,7 +126,7 @@ export const BOARDS = [
       '........',
       '.@.....#',
     ],
-    budget: 13, parLeaps: 4,
+    budget: 10, parLeaps: 4,
   }),
   parseBoard({
     id: 2,
@@ -138,7 +142,7 @@ export const BOARDS = [
       '....r.f.',
       '.@......',
     ],
-    budget: 19, parLeaps: 10,
+    budget: 16, parLeaps: 10,
   }),
   parseBoard({
     id: 3,
@@ -154,7 +158,163 @@ export const BOARDS = [
       '..r...f.',
       '.@....s.',
     ],
-    budget: 23, parLeaps: 14,
+    budget: 20, parLeaps: 14,
+  }),
+  parseBoard({
+    id: 4,
+    name: 'The Sunken Steps',
+    hint: 'Two rubble steps cut the terrace. Leaps jump the stone — plan which side of each step you land on.',
+    map: [
+      's......s',
+      '........',
+      '..####..',
+      '........',
+      '..####..',
+      '........',
+      '....r.f.',
+      '.@....s.',
+    ],
+    budget: 22, parLeaps: 16,
+  }),
+  parseBoard({
+    id: 5,
+    name: 'The Flooded Cloister',
+    hint: 'Four shrines at the cloister corners. The beeline loops — read the whole court before you leap.',
+    map: [
+      's......s',
+      '........',
+      '........',
+      's......s',
+      '........',
+      '........',
+      '....r.f.',
+      '.@......',
+    ],
+    budget: 24, parLeaps: 18,
+  }),
+  parseBoard({
+    id: 6,
+    name: 'The Watchtower Court',
+    hint: 'Home in the corner now: only two leaps out. Every return must be earned.',
+    map: [
+      's......s',
+      '........',
+      '........',
+      '........',
+      '........',
+      's.......',
+      '....r.f.',
+      '@......s',
+    ],
+    budget: 26, parLeaps: 20,
+  }),
+  parseBoard({
+    id: 7,
+    name: 'The Shattered Arcade',
+    hint: 'Collapsed arcades wall the terrace into bands. Cross by leaping the rubble rows.',
+    map: [
+      's.......s',
+      '.........',
+      '#########',
+      '.........',
+      '....s....',
+      '.........',
+      '#########',
+      '....r..f.',
+      '@.......s',
+    ],
+    budget: 28, parLeaps: 22,
+  }),
+  parseBoard({
+    id: 8,
+    name: 'The Drowned Chapel',
+    hint: 'Six shrines drowned in the chapel dark. Order is everything — the torch will not wait.',
+    map: [
+      's.......s',
+      '.........',
+      '..s...s..',
+      '.........',
+      '.........',
+      '..s......',
+      '.........',
+      '....r..f.',
+      '@.......s',
+    ],
+    budget: 30, parLeaps: 24,
+  }),
+  parseBoard({
+    id: 9,
+    name: 'The Starless Nave',
+    hint: 'The nave is wider and starless. Five shrines, two rubble walls — cross clean or run dark.',
+    map: [
+      's........s',
+      '..........',
+      '##########',
+      '..........',
+      '....s.....',
+      '..........',
+      '##########',
+      '....r...f.',
+      's........s',
+      '@.........',
+    ],
+    budget: 32, parLeaps: 26,
+  }),
+  parseBoard({
+    id: 10,
+    name: 'The Hollow Bastion',
+    hint: 'Eight shrines ring the bastion. A long vigil: waste no leap.',
+    map: [
+      's........s',
+      '..........',
+      '..s....s..',
+      '..........',
+      '...r......',
+      '..s....s..',
+      '..........',
+      's........s',
+      '....r...f.',
+      '@....f....',
+    ],
+    budget: 34, parLeaps: 28,
+  }),
+  parseBoard({
+    id: 11,
+    name: 'The Penitent Maze',
+    hint: 'The maze punishes wandering. Eight shrines behind broken walls — commit to a tour.',
+    map: [
+      's........s',
+      '.....f....',
+      '..s....s..',
+      '####..####',
+      '...r......',
+      '..s....s..',
+      '####..####',
+      '..........',
+      's........s',
+      '@...r..f..',
+    ],
+    budget: 36, parLeaps: 30,
+  }),
+  parseBoard({
+    id: 12,
+    name: 'The Final Vigil',
+    hint: 'The terrace at full extent: eight shrines, one torch. The last vigil.',
+    map: [
+      's..........s',
+      '............',
+      '..s......s..',
+      '............',
+      '...r........',
+      '..s......s..',
+      '............',
+      's..........s',
+      '............',
+      '....r...f...',
+      '........f...',
+      '@...........',
+    ],
+    budget: 38, parLeaps: 32,
   }),
 ];
 
@@ -294,11 +454,14 @@ export function finishScore(run) {
   return run.score;
 }
 
-// Clear ranks by leaps vs solver par: S ≤ par+2, A ≤ par+8, B otherwise.
+// Clear ranks by leaps vs solver par: S ≤ par+1, A ≤ par+4, B
+// otherwise (tightened at M2 from S ≤ par+2 / A ≤ par+8 after the
+// M1 playtest found S too generous; budgets at par+6 keep B
+// reachable at par+5…par+6).
 export function rankFor(run) {
   if (run.phase !== 'won') return null;
-  if (run.leaps <= run.board.parLeaps + 2) return 'S';
-  if (run.leaps <= run.board.parLeaps + 8) return 'A';
+  if (run.leaps <= run.board.parLeaps + 1) return 'S';
+  if (run.leaps <= run.board.parLeaps + 4) return 'A';
   return 'B';
 }
 
