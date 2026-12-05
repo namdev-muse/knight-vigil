@@ -1,5 +1,17 @@
 # Knight's Vigil — devlog
 
+## v0.2.0 — M2 board craft (2026-12-06, live)
+
+Twelve boards. The M1 live playtest (all 3 boards cleared by hand, FUN GO) left two tuning notes — torch budgets too generous (7–9 spare) and Rank S too easy — and M2 answers both while growing the terrace.
+
+**What's new**:
+- 9 new hand-crafted boards (#4–#12) with distinct identities: sunken rubble steps, flooded cloister corners, corner-home watchtower court, shattered-arcade rubble bands, drowned chapel (6 shrines), starless nave, hollow bastion + penitent maze (8 shrines each), and the 12×12 Final Vigil. The terrace grows with the curve (8×8 ×6, 9×9 ×2, 10×10 ×3, 12×12 ×1) so solver par climbs 4 → 10 → 14 → 16 → 18 → 20 → 22 → 24 → 26 → 28 → 30 → 32 — strictly increasing, +2 steps after board 3, no cliff. Par was tuned empirically against the BFS solver: corner homes, approach-square rubble and full rubble bands are the levers that actually lengthen a knight tour (random rubble barely slows a knight, which jumps it).
+- Budgets tightened par+9 → par+6 on every board; ranks tightened S ≤ par+1 / A ≤ par+4 (B reachable at par+5…6). Board 1's par-clear score is now 1800 (was 1950); saves from v0.1.0 still load (best scores and unlocks carry over; a v0.1.0 best on boards 1–3 may sit above the new maximum — noted, harmless).
+- M4 seeds everywhere: boards 2–12 draw rival knights + oil flasks (2 of each on boards 10–12), still cold/sealed behind the "?" chips.
+- Tests scaled: smoke certifies all 12 pars + budgets + seeds + terrace sizes; bot gates (solver at par, random 0/50, greedy/spam/no-input fail) run on all 12; render-check adds the 12×12 finale deep link; size sweep adds mid (board 8) and late (board 12) active-play shots.
+
+**Gates**: see `hidden_files/milestone-M2.md` in the sprint workspace for counts and the live FUN playtest spread (early/mid/late).
+
 ## v0.1.0 — M1 core (2026-12-06, local only)
 
 First build of Knight's Vigil, game #28 in the sprint chain (second 3D game of the next loop). Built locally by the Cinder Reef finale run; repo creation, Pages deploy and the live FUN playtest belong to the first milestone run (2026-12-06 02:20 +07). Not yet pushed anywhere.
