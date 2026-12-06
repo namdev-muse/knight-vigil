@@ -1,4 +1,4 @@
-// Knight's Vigil v0.3.0 — smoke tests for the pure sim (physics.js).
+// Knight's Vigil v0.4.0 — smoke tests for the pure sim (physics.js).
 // Run: node tests/smoke.js
 import {
   VERSION, SAVE_KEY, BOARDS, boardById, parseBoard, createRun, startRun, leap,
@@ -15,18 +15,21 @@ function check(name, cond, extra) {
 }
 
 console.log('smoke: Knight\'s Vigil ' + VERSION);
-check('version is 0.3.0', VERSION === '0.3.0', VERSION);
+check('version is 0.4.0', VERSION === '0.4.0', VERSION);
 check('save key is knight-vigil-save-v1', SAVE_KEY === 'knight-vigil-save-v1', SAVE_KEY);
 
 // --- board data sanity -----------------------------------------------------------
 check('12 boards defined (M2)', BOARDS.length === 12);
-check('solver pars strictly increasing (difficulty curve)',
-  BOARDS.every((b, i) => i === 0 || b.parLeaps > BOARDS[i - 1].parLeaps),
+check('solver pars non-decreasing (difficulty curve; B9/B10 plateau at 28 — B10 adds a 2nd rival + 8 shrines)',
+  BOARDS.every((b, i) => i === 0 || b.parLeaps >= BOARDS[i - 1].parLeaps),
   BOARDS.map((b) => b.parLeaps).join(','));
-check('pars are 4/10/14/16/18/20/22/24/26/28/30/32', BOARDS.map((b) => b.parLeaps).join(',') === '4,10,14,16,18,20,22,24,26,28,30,32',
+check('pars are 4/10/14/18/20/22/24/26/28/28/30/34 (M4 full-rules pars)', BOARDS.map((b) => b.parLeaps).join(',') === '4,10,14,18,20,22,24,26,28,28,30,34',
   BOARDS.map((b) => b.parLeaps).join(','));
-check('M2: depth systems still seeded but off (flasks disabled, rivals cold — M4 unlocks)',
-  BOARDS.every((b) => b.flasksEnabled === false && b.rivalSchedule === null));
+check('M4: depth systems LIVE (flasks on B4+, rivals patrol B7+)',
+  BOARDS.slice(0, 3).every((b) => b.flasksEnabled === false && b.rivalSchedule === null)
+  && BOARDS.slice(3).every((b) => b.flasksEnabled === true)
+  && BOARDS.slice(3, 6).every((b) => b.rivalSchedule === null)
+  && BOARDS.slice(6).every((b) => b.rivalSchedule && b.rivalSchedule.every > 0));
 check('M2: rival + flask seeds are drawn on boards 2-12 (2 rivals on boards 10-12)',
   BOARDS.slice(1).every((b) => b.rivals.length >= 1 && b.flaskStarts.length >= 1)
   && BOARDS.slice(9).every((b) => b.rivals.length >= 2 && b.flaskStarts.length >= 2));
@@ -34,8 +37,24 @@ check('M2: terrace grows with the curve (8x8 x6, 9x9 x2, 10x10 x3, 12x12 x1)',
   BOARDS.map((b) => `${b.cols}x${b.rows}`).join(',') === '8x8,8x8,8x8,8x8,8x8,8x8,9x9,9x9,10x10,10x10,10x10,12x12',
   BOARDS.map((b) => `${b.cols}x${b.rows}`).join(','));
 for (const board of BOARDS) {
-  check(`board ${board.id} ${board.name}: budget above par`, board.budget > board.parLeaps, `budget=${board.budget} par=${board.parLeaps}`);
-  check(`board ${board.id}: budget is par+6 (M2 tightening; B band reachable at par+5..6)`, board.budget === board.parLeaps + 6, `budget=${board.budget} par=${board.parLeaps}`);
+  if (board.flasksEnabled) {
+    // M4 torch economy: budget sits BELOW the cold (no-flask) par so
+    // beeline play runs dark; budget + flask refills covers full par.
+    const eff = board.budget + board.flaskStarts.length * board.flaskRefill;
+    check(`board ${board.id} ${board.name}: effective torch covers par (budget+refills)`, eff >= board.parLeaps, `eff=${eff} par=${board.parLeaps}`);
+    check(`board ${board.id}: no-flask solver finds NO route within budget (flask gate)`, solve(board, { ignoreFlasks: true }) === null);
+  } else {
+    check(`board ${board.id} ${board.name}: budget above par`, board.budget > board.parLeaps, `budget=${board.budget} par=${board.parLeaps}`);
+    check(`board ${board.id}: budget is par+6 (M2 tightening)`, board.budget === board.parLeaps + 6, `budget=${board.budget} par=${board.parLeaps}`);
+  }
+  if (board.rivalSchedule && [9, 10, 12].includes(board.id)) {
+    // M4 patrol gate: the patrol-blind solver's route, replayed
+    // through the real leap() hook, gets caught by a rival.
+    const blind = solve(board, { ignoreRivals: true });
+    let blindPhase = 'nosol';
+    if (blind) { const r = startRun(board.id); for (const d of blind.path) leap(r, d.x, d.y); blindPhase = `${r.phase}/${r.failReason}`; }
+    check(`board ${board.id}: patrol-blind route replayed loses to a rival (patrol gate)`, blindPhase === 'lost/rival', blindPhase);
+  }
   check(`board ${board.id}: shrines present`, board.shrineStarts.length >= 1, `shrines=${board.shrineStarts.length}`);
   const run = startRun(board.id);
   check(`board ${board.id}: starting state is NOT won (no-input loses)`,
@@ -46,7 +65,7 @@ for (const board of BOARDS) {
   check(`board ${board.id}: solver finds a solution`, sol !== null);
   if (sol) {
     check(`board ${board.id}: solver leaps match parLeaps`, sol.leaps === board.parLeaps, `solver=${sol.leaps} par=${board.parLeaps}`);
-    check(`board ${board.id}: solver leaps within budget`, sol.leaps <= board.budget);
+    check(`board ${board.id}: solver leaps within effective torch`, sol.leaps <= board.budget + (board.flasksEnabled ? board.flaskStarts.length * board.flaskRefill : 0));
     const replay = startRun(board.id);
     for (const d of sol.path) leap(replay, d.x, d.y);
     check(`board ${board.id}: solver path replays to a win via public inputs`,

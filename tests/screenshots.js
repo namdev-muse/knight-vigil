@@ -1,4 +1,4 @@
-// Knight's Vigil v0.3.0 — size sweep screenshots.
+// Knight's Vigil v0.4.0 — size sweep screenshots.
 // Serves the game dir over local HTTP and captures the menu + gameplay
 // at 1280x720, 2560x1080 and 1080x2340 (portrait), plus boards 2,
 // 3, 8 (mid) and 12 (late 12x12) and a fail state at 1280x720

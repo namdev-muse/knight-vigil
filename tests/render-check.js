@@ -1,4 +1,4 @@
-// Knight's Vigil v0.3.0 — headless browser render check.
+// Knight's Vigil v0.4.0 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless browser,
 // and asserts the M1 build by hook and by eye:
 //   - the menu renders over a LIVE demo (a demo knight leaps the
@@ -159,18 +159,19 @@ try {
     const primaries = [...document.querySelectorAll('#menu button.primary')];
     return primaries.length === 1 && primaries[0].id === 'btn-play';
   }));
-  check('menu shows the game version (live version verifiable by eye)', /Knight's Vigil v0\.3\.0/.test(menuText), menuText.slice(0, 200));
+  check('menu shows the game version (live version verifiable by eye)', /Knight's Vigil v0\.4\.0/.test(menuText), menuText.slice(0, 200));
   check('no engine text on the player-facing menu', !/three\.js|webgl/i.test(menuText.replace(/needs WebGL/i, '')));
   check('menu lists 12 boards (M2)', await page.evaluate(() => window.__vigil.boards().length === 12));
-  check('hook reports version 0.3.0', await page.evaluate(() => window.__vigil.version === '0.3.0'));
-  check('hook certifies pars 4/10/14/16/18/20/22/24/26/28/30/32 (strictly increasing)', await page.evaluate(() => {
+  check('hook reports version 0.4.0', await page.evaluate(() => window.__vigil.version === '0.4.0'));
+  check('hook certifies M4 pars 4/10/14/18/20/22/24/26/28/28/30/34 + budgets', await page.evaluate(() => {
     const bs = window.__vigil.boards();
-    const want = [4, 10, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32];
-    return bs.length === 12 && bs.every((b, i) => b.parLeaps === want[i] && b.budget === want[i] + 6);
+    const wantPar = [4, 10, 14, 18, 20, 22, 24, 26, 28, 28, 30, 34];
+    const wantBudget = [10, 16, 20, 15, 17, 19, 21, 23, 25, 27, 29, 31];
+    return bs.length === 12 && bs.every((b, i) => b.parLeaps === wantPar[i] && b.budget === wantBudget[i]);
   }));
-  check('hook solver certifies board 12 at par 32 (12x12 finale)', await page.evaluate(() => {
+  check('hook solver certifies board 12 at par 34 (12x12 finale, full rules)', await page.evaluate(() => {
     const sol = window.__vigil.solution(12);
-    return sol && sol.leaps === 32;
+    return sol && sol.leaps === 34;
   }));
   const demo1 = await page.evaluate(() => ({ info: window.__vigil.info(), demoBoard: window.__vigil.state.demoBoard }));
   check('live demo runs behind the menu (knight + shrines present)', demo1.info.total >= 1 && demo1.info.knight.x >= 0, JSON.stringify(demo1));
@@ -345,17 +346,67 @@ try {
   await page.evaluate(() => window.__vigil.restart());
   await page.waitForFunction(() => window.__vigil.state.phase === 'playing' && window.__vigil.info().leaps === 0, null, { timeout: 5000 });
 
-  // Locked depth-system slots name their locks.
+  // Depth-system chips name their state (board 2: sealed flasks, cold rivals).
   await page.click('#chip-flasks');
   await page.waitForTimeout(200);
-  check('locked flasks slot names its lock', await page.evaluate(() =>
-    /locked/i.test(document.getElementById('hud-toast').textContent) && !document.getElementById('hud-toast').classList.contains('hidden')),
+  check('sealed flasks chip names its state (Board 4 unlock)', await page.evaluate(() =>
+    /sealed/i.test(document.getElementById('hud-toast').textContent) && !document.getElementById('hud-toast').classList.contains('hidden')),
     await page.evaluate(() => document.getElementById('hud-toast').textContent));
   await page.click('#chip-rivals');
   await page.waitForTimeout(200);
-  check('locked rivals slot names its lock (cold rivals)', await page.evaluate(() =>
+  check('cold rivals chip names its state (Board 7 patrols)', await page.evaluate(() =>
     /cold/i.test(document.getElementById('hud-toast').textContent)),
     await page.evaluate(() => document.getElementById('hud-toast').textContent));
+
+  // ---- M4 depth systems: flask refill + patrol telegraph + rival catch. ----
+  const m4flask = await page.evaluate(() => {
+    window.__vigil.startBoard(4);
+    const sol = window.__vigil.solution(4);
+    let refillSeen = false;
+    let prevTorch = window.__vigil.info().torch;
+    for (const d of sol.path) {
+      window.__vigil.leap(d.x, d.y);
+      const t = window.__vigil.info().torch;
+      if (t > prevTorch - 1) refillSeen = true; // torch rose despite the leap cost
+      prevTorch = t;
+      if (window.__vigil.info().phase !== 'playing') break;
+    }
+    const i = window.__vigil.info();
+    return {
+      refillSeen, phase: i.phase, leaps: i.leaps, torch: i.torch,
+      flasksLeft: i.flasksLeft, flasksEnabled: i.flasksEnabled,
+      flaskFx: window.__vigil.feel().fxCounts.flask,
+      chip: document.getElementById('chip-flasks').textContent,
+    };
+  });
+  check('M4 flask refill fires on the solver route (torch rises, FX + chip)', m4flask.refillSeen && m4flask.flaskFx >= 1 && m4flask.flasksLeft === 0 && /FLASKS 0\/1/.test(m4flask.chip), JSON.stringify(m4flask));
+  check('M4 board 4 solver route still clears with flasks live', m4flask.phase === 'won' && m4flask.leaps === 18, JSON.stringify(m4flask));
+  const m4patrol = await page.evaluate(() => {
+    window.__vigil.startBoard(9);
+    const sol = window.__vigil.solution(9);
+    window.__vigil.leap(sol.path[0].x, sol.path[0].y);
+    window.__vigil.leap(sol.path[1].x, sol.path[1].y);
+    const i = window.__vigil.info();
+    return {
+      patrolNext: i.patrolNext, dangerRings: i.dangerRings, rivalLabels: i.rivalLabels,
+      chip: document.getElementById('chip-rivals').textContent,
+      chipDanger: document.getElementById('chip-rivals').classList.contains('danger'),
+      attackedLegal: i.legalSquares.filter((s) => s.attacked).length,
+    };
+  });
+  check('M4 patrol telegraph: next-leap warning + chip + rival labels', m4patrol.patrolNext && /PATROL NEXT LEAP/.test(m4patrol.chip) && m4patrol.chipDanger && m4patrol.rivalLabels >= 1, JSON.stringify(m4patrol));
+  const m4catch = await page.evaluate(() => {
+    // From the patrol-next state, deliberately land on an attacked square.
+    const i = window.__vigil.info();
+    const hot = i.legalSquares.find((s) => s.attacked);
+    if (!hot) return { skipped: true };
+    window.__vigil.leap(hot.x, hot.y);
+    const run = window.__vigil.state.run;
+    return { phase: run.phase, failReason: run.failReason, rivalFx: window.__vigil.feel().fxCounts.rival };
+  });
+  check('M4 rival catch: landing attacked on patrol leap ends the vigil', m4catch.skipped || (m4catch.phase === 'lost' && m4catch.failReason === 'rival' && m4catch.rivalFx >= 1), JSON.stringify(m4catch));
+  await page.evaluate(() => window.__vigil.startBoard(2));
+  await page.waitForFunction(() => window.__vigil.state.phase === 'playing' && window.__vigil.state.boardId === 2, null, { timeout: 5000 });
 
   // Restart resets the board (R key).
   await page.keyboard.press('r');
@@ -455,13 +506,13 @@ try {
   }));
   await shot(page, 'board2-1280x720.png');
 
-  // Late board (M2): the 12x12 finale starts with 8 shrines, par 32.
+  // Late board: the 12x12 finale starts with 8 shrines, par 34 (M4 full rules).
   await page.goto(`http://127.0.0.1:${port}/?board=12`, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await page.waitForFunction(() => window.__vigil && window.__vigil.state.phase === 'playing' && window.__vigil.state.boardId === 12, null, { timeout: 60000 });
-  check('?board=12 jumps straight into the finale (8 shrines, 12x12, budget 38)', await page.evaluate(() => {
+  check('?board=12 jumps straight into the finale (8 shrines, 12x12, budget 31 + flasks)', await page.evaluate(() => {
     const i = window.__vigil.info();
     const b = window.__vigil.state.run.board;
-    return i.total === 8 && b.cols === 12 && b.rows === 12 && i.budget === 38 && i.torch === 38;
+    return i.total === 8 && b.cols === 12 && b.rows === 12 && i.budget === 31 && i.torch === 31 && i.flasksEnabled && i.flasksLeft === 2;
   }));
   await shot(page, 'board12-1280x720.png');
 

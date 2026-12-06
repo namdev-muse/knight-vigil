@@ -1,4 +1,4 @@
-// Knight's Vigil v0.3.0 — bot harness (anti-slop gates).
+// Knight's Vigil v0.4.0 — bot harness (anti-slop gates).
 // Run: node tests/bot.js
 //
 // Gates:
@@ -55,12 +55,25 @@ for (const board of BOARDS) {
   if (sol) {
     const run = startRun(board.id);
     for (const d of sol.path) leap(run, d.x, d.y);
-    check(`board ${board.id}: decision bot clears within budget`,
-      run.phase === 'won' && run.leaps <= board.budget,
-      `phase=${run.phase} leaps=${run.leaps}/${board.budget}`);
+    check(`board ${board.id}: decision bot clears (torch economy respected)`,
+      run.phase === 'won' && run.torch >= 0,
+      `phase=${run.phase} leaps=${run.leaps} torch=${run.torch}`);
     check(`board ${board.id}: decision bot leaps == parLeaps (${board.parLeaps})`,
       sol.leaps === board.parLeaps && run.leaps === board.parLeaps,
       `solver=${sol.leaps} replayed=${run.leaps}`);
+  }
+
+  // M4 one-strategy gates: no-flask play runs dark on flask boards;
+  // patrol-blind play is caught on the late rival boards.
+  if (board.flasksEnabled) {
+    check(`board ${board.id}: no-flask one-strategy bot has no route (flask gate)`,
+      solve(board, { ignoreFlasks: true }) === null);
+  }
+  if (board.rivalSchedule && [9, 10, 12].includes(board.id)) {
+    const blind = solve(board, { ignoreRivals: true });
+    let blindPhase = 'nosol';
+    if (blind) { const r = startRun(board.id); for (const d of blind.path) leap(r, d.x, d.y); blindPhase = `${r.phase}/${r.failReason}`; }
+    check(`board ${board.id}: patrol-blind one-strategy bot is caught (patrol gate)`, blindPhase === 'lost/rival', blindPhase);
   }
 
   const idle = startRun(board.id);
