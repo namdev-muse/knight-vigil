@@ -1,4 +1,4 @@
-// Knight's Vigil v0.2.1 — Three.js presentation layer (M2: 12 boards + playtest fixes).
+// Knight's Vigil v0.3.0 — Three.js presentation layer (M2: 12 boards + playtest fixes).
 // Pure sim lives in physics.js (no DOM, no Three.js). This file owns
 // rendering, input, audio, game feel and the screen stack.
 //
@@ -64,6 +64,8 @@ const state = {
   toastUntil: 0,
   bumpT: 0, bumpTo: null, // denied-leap knight nudge toward the square
   glintT: 0, glintPos: null, // shrine-light glint ring
+  landT: 0, landPos: null, // landing ring pulse on every successful leap (M3)
+  bannerPhase: 0, // home banner cloth wave phase (M3)
   lowTorchTick: 0,
   homeFlare: 0, // home banner flare on clear
   leapAnim: null, // { fx, fz, tx, tz, t, dur } knight arc
@@ -138,6 +140,13 @@ const SFX = {
   light() { tone(880, 0.18, 'sine', 0.22); tone(1318, 0.3, 'sine', 0.18, null, 0.06); tone(1760, 0.22, 'sine', 0.1, null, 0.12); noiseBurst(0.2, 0.06, 2400); },
   flask() { tone(440, 0.2, 'sine', 0.16, 660); noiseBurst(0.25, 0.08, 900); tone(660, 0.18, 'sine', 0.1, null, 0.08); },
   denied() { tone(120, 0.14, 'square', 0.16, 85); noiseBurst(0.1, 0.12, 350); },
+  // M3: each denial reason sounds like what refused you — stone
+  // clunk for rubble, open-night whoosh off-board, dull thud for
+  // a non-leap. The toast still names it in words.
+  'denied-rubble'() { noiseBurst(0.16, 0.18, 280); tone(85, 0.16, 'square', 0.14, 60); noiseBurst(0.08, 0.1, 900, 0.05); },
+  'denied-offboard'() { noiseBurst(0.28, 0.08, 1400); tone(196, 0.2, 'sine', 0.05, 147); },
+  'denied-notleap'() { tone(120, 0.14, 'square', 0.16, 85); noiseBurst(0.1, 0.12, 350); },
+  'denied-badsquare'() { tone(120, 0.14, 'square', 0.16, 85); noiseBurst(0.1, 0.12, 350); },
   home() { tone(659, 0.5, 'sine', 0.16); tone(988, 0.4, 'sine', 0.1, null, 0.03); },
   homeReady() { tone(784, 0.35, 'sine', 0.14); tone(1175, 0.3, 'sine', 0.1, null, 0.05); },
   rival() { noiseBurst(0.5, 0.24, 600); tone(98, 0.5, 'sawtooth', 0.14, 55); },
@@ -206,6 +215,7 @@ let legalRings = [];
 let knightRing = null;
 let cursorRing = null;
 let glintRing = null;
+let landRing = null;
 let homeBanner = null;
 let homeLight = null;
 let mistPoints = null;
@@ -422,6 +432,7 @@ function buildKnightMesh(mat, lantern) {
   }
   let lanternLight = null;
   let lanternGroup = null;
+  let lanternFlame = null;
   if (lantern) {
     lanternGroup = new THREE.Group();
     const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 6), mat);
@@ -435,6 +446,7 @@ function buildKnightMesh(mat, lantern) {
       new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffb46b, emissiveIntensity: 2.4 }),
     );
     lanternGroup.add(flame);
+    lanternFlame = flame;
     const cap = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.07, 6), cageMat);
     cap.position.y = 0.11;
     lanternGroup.add(cap);
@@ -444,7 +456,7 @@ function buildKnightMesh(mat, lantern) {
     lanternLight.position.copy(lanternGroup.position);
     group.add(lanternLight);
   }
-  return { group, lanternGroup, lanternLight };
+  return { group, lanternGroup, lanternLight, lanternFlame };
 }
 
 function buildBoardView(board) {
@@ -512,6 +524,17 @@ function buildBoardView(board) {
   glintRing.position.y = 0.06;
   glintRing.renderOrder = 3;
   boardGroup.add(glintRing);
+
+  // Landing ring: a dust pulse where the knight lands (M3) — it
+  // marks where the knight IS, never where it should go.
+  landRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.24, 0.38, 28),
+    new THREE.MeshBasicMaterial({ color: 0xd8c9a8, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }),
+  );
+  landRing.rotation.x = -Math.PI / 2;
+  landRing.position.y = 0.05;
+  landRing.renderOrder = 3;
+  boardGroup.add(landRing);
 
   // Legal-move highlight rings (state only — where the knight CAN go).
   const legalMat = new THREE.MeshBasicMaterial({ color: 0xffc978, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
@@ -742,7 +765,7 @@ function fireFx(kind, opts = {}) {
     }
   }
   if (opts.pop) showPop(opts.pop);
-  playSfx(spec.sfx);
+  playSfx(opts.sfx || spec.sfx);
 }
 function showPop(text) {
   const el = document.createElement('div');
@@ -778,6 +801,13 @@ function feelInfo() {
     legalHighlights: legalRings.filter((r) => r.visible).length,
     cursor: { ...state.cursor },
     glint: state.glintT > 0,
+    landRing: state.landT > 0,
+    bannerSway: homeBanner ? homeBanner.banner.rotation.y : 0,
+    bannerPhase: state.bannerPhase,
+    lantern: state.lanternState ? { ...state.lanternState } : null,
+    lanternLight: knightParts && knightParts.lanternLight ? knightParts.lanternLight.intensity : 0,
+    lastDenied: state.lastDenied,
+    toastVisible: !$('hud-toast').classList.contains('hidden'),
     bump: state.bumpT > 0,
     rivals: rivalMeshes.length,
     lowTorch: !!(state.run && !state.demo && state.run.torch <= 3 && state.run.phase === 'playing'),
@@ -888,6 +918,7 @@ function restartBoard() {
   showToast('Board reset — full torch.', 1400);
 }
 function quitToMenu() {
+  document.body.classList.remove('low-torch');
   state.phase = 'menu';
   state.autopilot = false;
   resetScreens('menu');
@@ -898,6 +929,7 @@ function quitToMenu() {
 function pauseGame() {
   if (state.phase !== 'playing') return;
   state.phase = 'pause';
+  stopMusic(); // the vigil holds its breath (M3)
   pushScreen('pause');
 }
 function resumeGame() {
@@ -905,9 +937,11 @@ function resumeGame() {
   state.phase = 'playing';
   state.screenStack = [];
   showScreen(null);
+  startMusic();
 }
 
 function onRunEnd() {
+  document.body.classList.remove('low-torch');
   const run = state.run;
   if (run.phase === 'won') {
     state.homeFlare = 1;
@@ -927,6 +961,7 @@ function onRunEnd() {
     pushScreen('complete');
   } else if (run.phase === 'lost') {
     fireFx('fail');
+    stopMusic(); // the music dies with the lantern (M3)
     state.phase = 'gameover';
     $('hud-toast').classList.add('hidden'); state.toastUntil = 0;
     if (run.failReason === 'rival') {
@@ -953,7 +988,7 @@ function doLeap(x, y) {
       state.bumpTo = cellToWorld(run.board, x, y);
       state.bumpT = 0.22;
     }
-    fireFx('denied');
+    fireFx('denied', { sfx: `denied-${run.deniedReason}` });
     showToast(DENIED_TEXT[run.deniedReason] || 'That leap is blocked.', 1600);
     updateHud();
     return false;
@@ -964,6 +999,9 @@ function doLeap(x, y) {
   $('hud-toast').classList.add('hidden');
   state.toastUntil = 0;
   const ev = run.lastEvent;
+  // Landing ring pulse at the square just landed on (M3).
+  state.landT = 0.32;
+  state.landPos = cellToWorld(run.board, run.knight.x, run.knight.y);
   syncKnightVisual();
   syncShrineVisuals();
   syncLegalRings();
@@ -1003,6 +1041,8 @@ function updateHud() {
   const torchEl = $('hud-torch');
   torchEl.textContent = `TORCH ${run.torch}`;
   torchEl.classList.toggle('low', run.torch <= 3 && run.phase === 'playing');
+  // The night closes in as the torch gutters (M3).
+  document.body.classList.toggle('low-torch', run.torch <= 3 && run.phase === 'playing');
   const fill = $('hud-torch-fill');
   if (fill) {
     const pct = Math.max(0, Math.min(100, (run.torch / Math.max(1, run.board.budget)) * 100));
@@ -1412,6 +1452,45 @@ function loop(now) {
   if (state.homeFlare > 0) {
     state.homeFlare = Math.max(0, state.homeFlare - rawDt * 0.8);
     syncShrineVisuals();
+  }
+
+  // Landing ring pulse (M3): expands and fades where the knight landed.
+  if (state.landT > 0 && landRing && state.landPos) {
+    state.landT = Math.max(0, state.landT - rawDt);
+    const k = 1 - state.landT / 0.32;
+    landRing.position.x = state.landPos.wx;
+    landRing.position.z = state.landPos.wz;
+    landRing.scale.setScalar(0.6 + k * 1.5);
+    landRing.material.opacity = (1 - k) * 0.7;
+  } else if (landRing) {
+    landRing.material.opacity = 0;
+  }
+
+  // Home banner cloth wave (M3): a lazy ripple that quickens when
+  // every shrine is lit — a banner state you can read in motion.
+  if (homeBanner && state.run) {
+    const all = state.run.litCount === state.run.board.shrineStarts.length;
+    state.bannerPhase += rawDt * (all ? 2.6 : 1.1);
+    homeBanner.banner.rotation.y = Math.sin(state.bannerPhase) * (all ? 0.34 : 0.16);
+    homeBanner.banner.rotation.x = Math.sin(state.bannerPhase * 0.7 + 1.2) * 0.08;
+  }
+
+  // Lantern gutter (M3): the flame IS the torch gauge in the world.
+  // It shrinks as torch drains, sputters at 3 or less, and dies
+  // with the vigil on a torch-out fail.
+  if (knightParts && knightParts.lanternFlame && state.run) {
+    const frac = Math.max(0, state.run.torch / Math.max(1, state.run.board.budget));
+    const dead = state.run.phase === 'lost' && state.run.failReason === 'torch';
+    const low = !state.demo && state.run.torch <= 3 && state.run.phase === 'playing';
+    const flicker = dead ? 0 : 1 + Math.sin(now * 0.03) * (low ? 0.35 : 0.1) + Math.sin(now * 0.11) * (low ? 0.25 : 0.05);
+    const base = dead ? 0 : 0.45 + frac * 0.75;
+    knightParts.lanternFlame.visible = !dead;
+    knightParts.lanternFlame.scale.setScalar(Math.max(0.05, base * flicker));
+    knightParts.lanternFlame.material.emissiveIntensity = dead ? 0 : (1.2 + frac * 1.6) * flicker;
+    if (knightParts.lanternLight) {
+      knightParts.lanternLight.intensity = dead ? 0 : (2 + frac * 4.5) * flicker;
+    }
+    state.lanternState = { frac, low, dead, flicker };
   }
 
   // Low-torch heartbeat.

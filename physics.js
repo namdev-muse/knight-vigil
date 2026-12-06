@@ -1,4 +1,4 @@
-// Knight's Vigil v0.2.1 — pure simulation core (no DOM, no Three.js).
+// Knight's Vigil v0.3.0 — pure simulation core (no DOM, no Three.js).
 //
 // A 3D knight's-tour shrine puzzle. The ONE verb: LEAP.
 // The lantern knight leaps in knight moves (8 L-shapes) across a
@@ -37,7 +37,7 @@
 // The systems interact (M4): flask routing changes arrival timing
 // vs patrols; patrol timing changes which shrine order is affordable.
 
-export const VERSION = '0.2.1';
+export const VERSION = '0.3.0';
 export const SAVE_KEY = 'knight-vigil-save-v1';
 
 // The 8 knight leaps, clockwise from north-north-east.

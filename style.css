@@ -44,6 +44,18 @@ body.reduce-flashing .title-rule span { animation: none; }
     radial-gradient(ellipse 120% 90% at 50% 42%, transparent 52%, rgba(8, 14, 20, 0.55) 100%),
     linear-gradient(180deg, rgba(8, 14, 20, 0.32), transparent 22%, transparent 76%, rgba(8, 14, 20, 0.42));
 }
+/* Low torch (M3): the night closes in as the lantern gutters. */
+body.low-torch .vignette {
+  background:
+    radial-gradient(ellipse 90% 70% at 50% 42%, transparent 34%, rgba(4, 8, 14, 0.78) 100%),
+    linear-gradient(180deg, rgba(4, 8, 14, 0.45), transparent 22%, transparent 76%, rgba(4, 8, 14, 0.55));
+  animation: night-close 1.1s ease-in-out infinite;
+}
+@keyframes night-close {
+  0%, 100% { opacity: 0.85; }
+  50% { opacity: 1; }
+}
+body.reduce-flashing.low-torch .vignette { animation: none; }
 .hit-flash {
   position: fixed; inset: 0; z-index: 2; pointer-events: none;
   background: radial-gradient(ellipse at 50% 45%, rgba(255, 225, 170, 0.55), transparent 65%);
