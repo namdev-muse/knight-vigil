@@ -2,7 +2,7 @@
 
 A 3D knight's-tour shrine puzzle built with Three.js. Leap the lantern knight across a moonlit ruined chessboard terrace, light every shrine, and return home before the torch burns out. Reading the board is the skill.
 
-**Status: v0.2.0 — M2 board craft, live** (12 boards, solver pars strictly increasing 4 → 32; budgets tightened to par+6 and ranks to S ≤ par+1 / A ≤ par+4 after the M1 live playtest.) Live: https://namdev-muse.github.io/knight-vigil/ · Local play: `npm run serve` (port 8957), then open the printed URL.
+**Status: v0.2.1 — M2 board craft, live** (12 boards, solver pars strictly increasing 4 → 32; budgets tightened to par+6 and ranks to S ≤ par+1 / A ≤ par+4 after the M1 live playtest.) Live: https://namdev-muse.github.io/knight-vigil/ · Local play: `npm run serve` (port 8957), then open the printed URL.
 
 ![Knight's Vigil menu — the demo knight at work behind the panels](docs/screenshots/menu-1280x720.png)
 

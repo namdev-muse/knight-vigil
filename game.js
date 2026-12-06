@@ -1,4 +1,4 @@
-// Knight's Vigil v0.2.0 — Three.js presentation layer (M2: 12 boards).
+// Knight's Vigil v0.2.1 — Three.js presentation layer (M2: 12 boards + playtest fixes).
 // Pure sim lives in physics.js (no DOM, no Three.js). This file owns
 // rendering, input, audio, game feel and the screen stack.
 //
@@ -823,7 +823,7 @@ function renderBoardCards() {
     card.className = 'level-card';
     card.disabled = !unlocked;
     card.innerHTML = unlocked
-      ? `${best ? '<span class="card-banner">⚑</span> ' : ''}Board ${board.id} — ${board.name} · ${board.shrineStarts.length} shrine${board.shrineStarts.length === 1 ? '' : 's'} · par ${board.parLeaps}${best ? ` · Best ${best.score} <span class="card-rank">RANK ${best.rank || ''}</span>` : ''}`
+      ? `${best ? '<span class="card-banner">⚑</span> ' : ''}Board ${board.id} — ${board.name} · ${board.cols}×${board.rows} · ${board.shrineStarts.length} shrine${board.shrineStarts.length === 1 ? '' : 's'} · par ${board.parLeaps}${best ? ` · Best ${best.score} <span class="card-rank">RANK ${best.rank || ''}</span>` : ''}`
       : `Board ${board.id} — Locked`;
     card.addEventListener('click', () => { playSfx('ui'); startBoardById(board.id); });
     grid.appendChild(card);
@@ -959,6 +959,10 @@ function doLeap(x, y) {
     return false;
   }
   state.lastDenied = null;
+  // A successful leap clears any lingering denial toast at once
+  // (M2 playtest: stale "Not a knight's leap" outlived the leap).
+  $('hud-toast').classList.add('hidden');
+  state.toastUntil = 0;
   const ev = run.lastEvent;
   syncKnightVisual();
   syncShrineVisuals();
@@ -991,7 +995,7 @@ function doLeap(x, y) {
 function updateHud() {
   const run = state.run;
   if (!run || state.demo) return;
-  $('hud-board').textContent = `Board ${run.board.id} — ${run.board.name}`;
+  $('hud-board').textContent = `Board ${run.board.id} — ${run.board.name} · ${run.board.cols}×${run.board.rows}`;
   const t = Math.floor(state.runTime);
   $('hud-time').textContent = `Time ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
   $('hud-score').textContent = `Score ${run.score}`;
@@ -1120,11 +1124,26 @@ function wirePointer() {
     pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
     pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
-    const floors = boardGroup ? boardGroup.children.filter((c) => c.name === 'floor') : [];
-    if (!floors.length) return;
-    const hits = raycaster.intersectObjects(floors);
-    if (!hits.length) return;
     const board = state.run.board;
+    // Shrine braziers are tall: a click on the bowl/pedestal must
+    // leap to the shrine's own square, not the floor square the
+    // ray would reach behind it (M2 playtest friction). A shrine
+    // hit closer than the floor hit wins.
+    const shrineGroups = shrineMeshes.map((s) => s.group);
+    const shrineHits = shrineGroups.length ? raycaster.intersectObjects(shrineGroups, true) : [];
+    const floors = boardGroup ? boardGroup.children.filter((c) => c.name === 'floor') : [];
+    const hits = floors.length ? raycaster.intersectObjects(floors) : [];
+    if (shrineHits.length && (!hits.length || shrineHits[0].distance < hits[0].distance)) {
+      let obj = shrineHits[0].object;
+      while (obj && !shrineGroups.includes(obj)) obj = obj.parent;
+      const idx = shrineGroups.indexOf(obj);
+      if (idx >= 0) {
+        const s = board.shrineStarts[shrineMeshes[idx].index];
+        doLeap(s.x, s.y);
+        return;
+      }
+    }
+    if (!hits.length) return;
     const cx = Math.round(hits[0].point.x + (board.cols - 1) / 2);
     const cy = Math.round(hits[0].point.z + (board.rows - 1) / 2);
     doLeap(cx, cy);
