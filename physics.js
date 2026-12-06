@@ -1,4 +1,4 @@
-// Knight's Vigil v0.3.0 — pure simulation core (no DOM, no Three.js).
+// Knight's Vigil v0.4.0 — pure simulation core (no DOM, no Three.js).
 //
 // A 3D knight's-tour shrine puzzle. The ONE verb: LEAP.
 // The lantern knight leaps in knight moves (8 L-shapes) across a
@@ -37,7 +37,7 @@
 // The systems interact (M4): flask routing changes arrival timing
 // vs patrols; patrol timing changes which shrine order is affordable.
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 export const SAVE_KEY = 'knight-vigil-save-v1';
 
 // The 8 knight leaps, clockwise from north-north-east.
@@ -163,7 +163,7 @@ export const BOARDS = [
   parseBoard({
     id: 4,
     name: 'The Sunken Steps',
-    hint: 'Two rubble steps cut the terrace. Leaps jump the stone — plan which side of each step you land on.',
+    hint: 'Two rubble steps cut the terrace. Your torch is short now — the amber oil flask refills +6 when you land on it. Route through it.',
     map: [
       's......s',
       '........',
@@ -174,12 +174,13 @@ export const BOARDS = [
       '....r.f.',
       '.@....s.',
     ],
-    budget: 22, parLeaps: 16,
+    budget: 15, parLeaps: 18,
+    flasksEnabled: true,
   }),
   parseBoard({
     id: 5,
     name: 'The Flooded Cloister',
-    hint: 'Four shrines at the cloister corners. The beeline loops — read the whole court before you leap.',
+    hint: 'Four shrines at the cloister corners. The beeline runs dark — the oil flask is part of the tour now.',
     map: [
       's......s',
       '........',
@@ -190,12 +191,13 @@ export const BOARDS = [
       '....r.f.',
       '.@......',
     ],
-    budget: 24, parLeaps: 18,
+    budget: 17, parLeaps: 20,
+    flasksEnabled: true,
   }),
   parseBoard({
     id: 6,
     name: 'The Watchtower Court',
-    hint: 'Home in the corner now: only two leaps out. Every return must be earned.',
+    hint: 'Home in the corner: only two leaps out. The flask nook is your lifeline — plan the detour.',
     map: [
       's......s',
       '........',
@@ -206,12 +208,13 @@ export const BOARDS = [
       '....r.f.',
       '@......s',
     ],
-    budget: 26, parLeaps: 20,
+    budget: 19, parLeaps: 22,
+    flasksEnabled: true,
   }),
   parseBoard({
     id: 7,
     name: 'The Shattered Arcade',
-    hint: 'Collapsed arcades wall the terrace into bands. Cross by leaping the rubble rows.',
+    hint: 'Collapsed arcades wall the terrace into bands. The obsidian rival patrols every 5th leap — on a patrol leap, squares it attacks are death. Watch the patrol chip.',
     map: [
       's.......s',
       '.........',
@@ -223,12 +226,13 @@ export const BOARDS = [
       '....r..f.',
       '@.......s',
     ],
-    budget: 28, parLeaps: 22,
+    budget: 21, parLeaps: 24,
+    flasksEnabled: true, rivalSchedule: { every: 5 },
   }),
   parseBoard({
     id: 8,
     name: 'The Drowned Chapel',
-    hint: 'Six shrines drowned in the chapel dark. Order is everything — the torch will not wait.',
+    hint: 'Six shrines drowned in the chapel dark. The rival patrols every 5th leap; the flask sits mid-court. Order is everything.',
     map: [
       's.......s',
       '.........',
@@ -236,16 +240,17 @@ export const BOARDS = [
       '.........',
       '.........',
       '..s......',
-      '.........',
-      '....r..f.',
+      '......f..',
+      '....r....',
       '@.......s',
     ],
-    budget: 30, parLeaps: 24,
+    budget: 23, parLeaps: 26,
+    flasksEnabled: true, rivalSchedule: { every: 5 },
   }),
   parseBoard({
     id: 9,
     name: 'The Starless Nave',
-    hint: 'The nave is wider and starless. Five shrines, two rubble walls — cross clean or run dark.',
+    hint: 'The nave is wider and starless. Patrols come every 3rd leap now — time your crossings, and drink the flask dry.',
     map: [
       's........s',
       '..........',
@@ -254,16 +259,17 @@ export const BOARDS = [
       '....s.....',
       '..........',
       '##########',
-      '....r...f.',
-      's........s',
+      '....r.....',
+      's.....f..s',
       '@.........',
     ],
-    budget: 32, parLeaps: 26,
+    budget: 25, parLeaps: 28,
+    flasksEnabled: true, rivalSchedule: { every: 3 },
   }),
   parseBoard({
     id: 10,
     name: 'The Hollow Bastion',
-    hint: 'Eight shrines ring the bastion. A long vigil: waste no leap.',
+    hint: 'Eight shrines ring the bastion, two rivals patrol every 4th leap. A long vigil: waste no leap, miss no flask.',
     map: [
       's........s',
       '..........',
@@ -276,12 +282,13 @@ export const BOARDS = [
       '....r...f.',
       '@....f....',
     ],
-    budget: 34, parLeaps: 28,
+    budget: 27, parLeaps: 28,
+    flasksEnabled: true, rivalSchedule: { every: 4 },
   }),
   parseBoard({
     id: 11,
     name: 'The Penitent Maze',
-    hint: 'The maze punishes wandering. Eight shrines behind broken walls — commit to a tour.',
+    hint: 'The maze punishes wandering. Patrols every 3rd leap behind broken walls — commit to a tour, flask to flask.',
     map: [
       's........s',
       '.....f....',
@@ -294,12 +301,13 @@ export const BOARDS = [
       's........s',
       '@...r..f..',
     ],
-    budget: 36, parLeaps: 30,
+    budget: 29, parLeaps: 30,
+    flasksEnabled: true, rivalSchedule: { every: 3 },
   }),
   parseBoard({
     id: 12,
     name: 'The Final Vigil',
-    hint: 'The terrace at full extent: eight shrines, one torch. The last vigil.',
+    hint: 'The terrace at full extent: eight shrines, two flasks, patrols every 3rd leap. The last vigil.',
     map: [
       's..........s',
       '............',
@@ -314,7 +322,8 @@ export const BOARDS = [
       '........f...',
       '@...........',
     ],
-    budget: 38, parLeaps: 32,
+    budget: 31, parLeaps: 34,
+    flasksEnabled: true, rivalSchedule: { every: 3 },
   }),
 ];
 

@@ -1,4 +1,4 @@
-// Knight's Vigil v0.3.0 — Three.js presentation layer (M2: 12 boards + playtest fixes).
+// Knight's Vigil v0.4.0 — Three.js presentation layer (M4: oil flasks + rival patrols live).
 // Pure sim lives in physics.js (no DOM, no Three.js). This file owns
 // rendering, input, audio, game feel and the screen stack.
 //
@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import {
   VERSION, SAVE_KEY, BOARDS, boardById,
   createRun, startRun, leap as simLeap, solve, rankFor, legalLeaps,
+  patrolActiveAt, rivalAttacked,
   defaultSave, parseSave, serializeSave, recordBest, isBoardUnlocked,
   FEEDBACK, clamp, mulberry32,
 } from './physics.js';
@@ -537,8 +538,10 @@ function buildBoardView(board) {
   boardGroup.add(landRing);
 
   // Legal-move highlight rings (state only — where the knight CAN go).
-  const legalMat = new THREE.MeshBasicMaterial({ color: 0xffc978, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
+  // Per-ring materials: on a patrol-next leap, rings on rival-attacked
+  // squares burn crimson (danger state, never a route — M4).
   for (let i = 0; i < 8; i++) {
+    const legalMat = new THREE.MeshBasicMaterial({ color: 0xffc978, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.26, 20), legalMat);
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.025;
@@ -609,10 +612,11 @@ function buildBoardView(board) {
     shrineMeshes.push({ group: shrine, flame, flameLight, marker, index: i, wx, wz });
   });
 
-  // Oil flasks (sealed seeds in M1): amber glass flask on the stone.
+  // Oil flasks (LIVE from M4): amber glass flask on the stone.
+  // Per-flask material so a drained flask can go grey and empty.
   flaskMeshes = [];
-  const flaskGlass = new THREE.MeshStandardMaterial({ color: 0xc98a3a, transparent: true, opacity: 0.75, roughness: 0.2, emissive: 0x6a4210, emissiveIntensity: 0.4 });
-  for (const f of board.flaskStarts) {
+  board.flaskStarts.forEach((f, fi) => {
+    const flaskGlass = new THREE.MeshStandardMaterial({ color: 0xc98a3a, transparent: true, opacity: 0.75, roughness: 0.2, emissive: 0x6a4210, emissiveIntensity: 0.4 });
     const { wx, wz } = cellToWorld(board, f.x, f.y);
     const flask = new THREE.Group();
     const body = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), flaskGlass);
@@ -626,20 +630,42 @@ function buildBoardView(board) {
     flask.add(cork);
     flask.position.set(wx + 0.24, 0, wz + 0.24);
     boardGroup.add(flask);
-    flaskMeshes.push(flask);
-  }
+    flaskMeshes.push({ group: flask, glass: flaskGlass, index: fi });
+  });
 
-  // Rival knights (cold obsidian statues in M1).
+  // Rival knights (LIVE patrols from M4): obsidian knight + crimson
+  // banner + RIVAL nameplate so the role reads in a still frame.
   rivalMeshes = [];
   const obsidian = new THREE.MeshStandardMaterial({ color: 0x14181e, metalness: 0.35, roughness: 0.3 });
+  const rivalBannerMat = new THREE.MeshStandardMaterial({ color: 0x7a1f24, roughness: 0.85, emissive: 0x3a0d10, emissiveIntensity: 0.35, side: THREE.DoubleSide });
+  const labelCanvas = document.createElement('canvas');
+  labelCanvas.width = 256; labelCanvas.height = 72;
+  const lctx = labelCanvas.getContext('2d');
+  lctx.font = 'bold 40px Georgia, serif';
+  lctx.textAlign = 'center'; lctx.textBaseline = 'middle';
+  lctx.fillStyle = 'rgba(12,10,14,0.72)';
+  lctx.fillRect(28, 8, 200, 56);
+  lctx.strokeStyle = '#a8433f'; lctx.lineWidth = 3;
+  lctx.strokeRect(28, 8, 200, 56);
+  lctx.fillStyle = '#e8b4a0';
+  lctx.fillText('RIVAL', 128, 38);
+  const rivalLabelTex = new THREE.CanvasTexture(labelCanvas);
   for (const r of board.rivals) {
     const { wx, wz } = cellToWorld(board, r.x, r.y);
     const built = buildKnightMesh(obsidian, false);
     built.group.position.set(wx, 0, wz);
     built.group.rotation.y = -Math.PI / 2;
     built.group.scale.setScalar(0.92);
+    const banner = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.5), rivalBannerMat);
+    banner.position.set(-0.3, 0.95, -0.3);
+    banner.rotation.y = Math.PI / 4;
+    built.group.add(banner);
+    const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: rivalLabelTex, transparent: true, depthWrite: false }));
+    label.scale.set(0.9, 0.25, 1);
+    label.position.set(0, 1.55, 0);
+    built.group.add(label);
     boardGroup.add(built.group);
-    rivalMeshes.push(built.group);
+    rivalMeshes.push({ group: built.group, banner, bannerMat: rivalBannerMat });
   }
 
   // Home banner square: pole + banner cloth + lamp.
@@ -685,6 +711,8 @@ function buildBoardView(board) {
   syncKnightVisual(true);
   syncShrineVisuals();
   syncLegalRings();
+  syncFlaskVisuals();
+  syncRivalVisuals();
   fitCamera();
 }
 
@@ -705,19 +733,55 @@ function syncShrineVisuals() {
   }
 }
 
+function patrolNextLeap(run) {
+  // True when the NEXT successful leap lands on a patrol turn.
+  return !!run && patrolActiveAt(run.board, run.leaps + 1);
+}
+
 function syncLegalRings() {
   if (!state.run) return;
-  const legal = legalLeaps(state.run.board, state.run.knight.x, state.run.knight.y);
+  const run = state.run;
+  const legal = legalLeaps(run.board, run.knight.x, run.knight.y);
+  const danger = patrolNextLeap(run);
   legalRings.forEach((ring, i) => {
-    if (i < legal.length && state.run.phase === 'playing') {
-      const { wx, wz } = cellToWorld(state.run.board, legal[i].x, legal[i].y);
+    if (i < legal.length && run.phase === 'playing') {
+      const { wx, wz } = cellToWorld(run.board, legal[i].x, legal[i].y);
       ring.position.x = wx;
       ring.position.z = wz;
       ring.visible = true;
+      // Danger state (M4): crimson ring = rival-attacked on a
+      // patrol-next leap. Shows where death IS, never a route.
+      const hot = danger && rivalAttacked(run.board, legal[i].x, legal[i].y);
+      ring.material.color.setHex(hot ? 0xd84a3a : 0xffc978);
+      ring.material.opacity = hot ? 0.85 : 0.55;
+      ring.userData.danger = hot;
     } else {
       ring.visible = false;
+      ring.userData.danger = false;
     }
   });
+}
+
+function syncFlaskVisuals() {
+  if (!state.run) return;
+  const run = state.run;
+  for (const fm of flaskMeshes) {
+    const used = !!(run.oilMask & (1 << fm.index));
+    fm.glass.color.setHex(used ? 0x6a655c : 0xc98a3a);
+    fm.glass.emissiveIntensity = used ? 0 : 0.4;
+    fm.glass.opacity = used ? 0.35 : 0.75;
+    fm.group.scale.setScalar(used ? 0.8 : 1);
+    fm.group.userData.used = used;
+  }
+}
+
+function syncRivalVisuals() {
+  if (!state.run) return;
+  const hot = patrolNextLeap(state.run);
+  for (const rm of rivalMeshes) {
+    rm.bannerMat.emissiveIntensity = hot ? 1.6 : 0.35;
+    rm.group.userData.patrolHot = hot;
+  }
 }
 
 function syncKnightVisual(snap = false) {
@@ -1005,6 +1069,8 @@ function doLeap(x, y) {
   syncKnightVisual();
   syncShrineVisuals();
   syncLegalRings();
+  syncFlaskVisuals();
+  syncRivalVisuals();
   if (ev && ev.kind === 'light') {
     const s = run.board.shrineStarts[ev.shrine];
     const shrinePos = s ? cellToWorld(run.board, s.x, s.y) : null;
@@ -1061,6 +1127,45 @@ function updateHud() {
   $('hud-hint').textContent = left > 0
     ? `${left} shrine${left === 1 ? '' : 's'} to light — then back home.`
     : 'All shrines lit — leap home!';
+  // Depth-system chips (M4): live state, never locked text on live boards.
+  const fChip = $('chip-flasks');
+  const totalF = run.board.flaskStarts.length;
+  let usedF = 0;
+  for (let i = 0; i < totalF; i++) if (run.oilMask & (1 << i)) usedF++;
+  if (run.board.flasksEnabled) {
+    fChip.textContent = `FLASKS ${totalF - usedF}/${totalF} +${run.board.flaskRefill}`;
+    fChip.classList.remove('locked');
+    fChip.setAttribute('aria-label', `Oil flasks: ${totalF - usedF} of ${totalF} left, each refills ${run.board.flaskRefill} torch`);
+  } else {
+    fChip.textContent = '? FLASKS';
+    fChip.classList.add('locked');
+    fChip.setAttribute('aria-label', 'Oil flasks (sealed on this board)');
+  }
+  const rChip = $('chip-rivals');
+  const sched = run.board.rivalSchedule;
+  if (sched && sched.every > 0) {
+    const into = run.leaps % sched.every;
+    const until = into === 0 ? sched.every : sched.every - into;
+    if (patrolNextLeap(run)) {
+      rChip.textContent = 'PATROL NEXT LEAP';
+      rChip.classList.add('danger');
+    } else {
+      rChip.textContent = `PATROL IN ${until}`;
+      rChip.classList.remove('danger');
+    }
+    rChip.classList.remove('locked');
+    rChip.setAttribute('aria-label', `Rival patrol every ${sched.every} leaps; next patrol in ${until}`);
+  } else if (run.board.rivals.length) {
+    rChip.textContent = 'RIVALS COLD';
+    rChip.classList.add('locked');
+    rChip.classList.remove('danger');
+    rChip.setAttribute('aria-label', 'Rival knights stand cold on this board');
+  } else {
+    rChip.textContent = '? RIVALS';
+    rChip.classList.add('locked');
+    rChip.classList.remove('danger');
+    rChip.setAttribute('aria-label', 'Rival patrols (none on this board)');
+  }
 }
 function updateHudTimeOnly() {
   const run = state.run;
@@ -1097,12 +1202,25 @@ function wireUi() {
   $('btn-mute-hud').addEventListener('click', toggleMute);
   $('btn-mute-pause').addEventListener('click', toggleMute);
   $('chip-flasks').addEventListener('click', () => {
-    playSfx('denied');
-    showToast('Oil flasks are locked — they refill your torch in later boards. For now, they are sealed.', 2600);
+    playSfx('ui');
+    const run = state.run;
+    if (run && run.board.flasksEnabled) {
+      showToast(`Oil flasks: land on an amber flask to refill +${run.board.flaskRefill} torch (once each). Late boards run dark without them.`, 3200);
+    } else {
+      showToast('Oil flasks are sealed on this board — they refill your torch from Board 4 on.', 2600);
+    }
   });
   $('chip-rivals').addEventListener('click', () => {
-    playSfx('denied');
-    showToast('Rival patrols are locked — the obsidian knights stand cold in these boards. Later they patrol on a schedule.', 2600);
+    playSfx('ui');
+    const run = state.run;
+    const sched = run && run.board.rivalSchedule;
+    if (sched && sched.every > 0) {
+      showToast(`Rival patrols: every ${sched.every}th leap is a patrol leap. Landing on a crimson-ringed square then ends the vigil.`, 3400);
+    } else if (run && run.board.rivals.length) {
+      showToast('The obsidian rivals stand cold on this board — they patrol from Board 7 on.', 2600);
+    } else {
+      showToast('No rivals on this board — obsidian patrol knights arrive in later boards.', 2600);
+    }
   });
   document.querySelectorAll('.btn, .level-card, .chip, .icon-btn').forEach((el) => {
     el.addEventListener('mouseenter', () => { if (audioCtx) tone(700, 0.05, 'sine', 0.04); });
@@ -1183,7 +1301,11 @@ function wirePointer() {
         return;
       }
     }
-    if (!hits.length) return;
+    if (!hits.length) {
+      // Click into the open night: name it, never silence (M3 carry-over).
+      doLeap(-1, -1);
+      return;
+    }
     const cx = Math.round(hits[0].point.x + (board.cols - 1) / 2);
     const cy = Math.round(hits[0].point.z + (board.rows - 1) / 2);
     doLeap(cx, cy);
@@ -1244,6 +1366,13 @@ function info() {
     score: run.score,
     shrines: run.board.shrineStarts.map((s, i) => ({ x: s.x, y: s.y, lit: !!(run.litMask & (1 << i)) })),
     legal: legalLeaps(run.board, run.knight.x, run.knight.y).length,
+    flasksEnabled: run.board.flasksEnabled,
+    flasksLeft: run.board.flaskStarts.length - flaskMeshes.filter((f) => f.group.userData.used).length,
+    patrolNext: patrolNextLeap(run),
+    legalSquares: legalLeaps(run.board, run.knight.x, run.knight.y)
+      .map((s) => ({ x: s.x, y: s.y, attacked: rivalAttacked(run.board, s.x, s.y) })),
+    dangerRings: legalRings.filter((r) => r.visible && r.userData.danger).length,
+    rivalLabels: rivalMeshes.length,
     layout: { W, H, portrait: H > W },
   };
 }
@@ -1348,6 +1477,8 @@ function loop(now) {
         syncKnightVisual();
         syncShrineVisuals();
         syncLegalRings();
+        syncFlaskVisuals();
+        syncRivalVisuals();
         if (state.run.lastEvent && state.run.lastEvent.kind === 'light') {
           spawnEmbers(knightGroup.position.x, knightGroup.position.z, 10);
         }

@@ -2,19 +2,21 @@
 
 A 3D knight's-tour shrine puzzle built with Three.js. Leap the lantern knight across a moonlit ruined chessboard terrace, light every shrine, and return home before the torch burns out. Reading the board is the skill.
 
-**Status: v0.3.0 — M3 feel & juice, live** (12 boards, solver pars strictly increasing 4 → 32; budgets par+6, ranks S ≤ par+1 / A ≤ par+4. M3: the lantern flame is the torch gauge in the world — it gutters at low torch and dies on a torch-out fail; the home banner ripples and quickens when every shrine is lit; denials sound like what refused you and always name the reason; generative music lifts per shrine lit, holds in pause, stops when the torch dies.) Live: https://namdev-muse.github.io/knight-vigil/ · Local play: `npm run serve` (port 8957), then open the printed URL.
+**Status: v0.4.0 — M4 depth systems, live** (12 boards, full-rules solver pars 4 → 34; ranks S ≤ par+1 / A ≤ par+4. M4: the two depth systems are LIVE — oil flasks refill +6 torch from Board 4 (budgets sit below the no-flask par, so beeline play runs dark and the flask detour decides the late game), and obsidian rival knights patrol on a schedule from Board 7 (every 5th/4th/3rd leap; landing on a rival-attacked square on a patrol leap ends the vigil). One-strategy bots are gated out: no-flask solver finds no route on Boards 4–12, patrol-blind routes are caught on Boards 9/10/12, greedy/random/spam bots lose everywhere.) Live: https://namdev-muse.github.io/knight-vigil/ · Local play: `npm run serve` (port 8957), then open the printed URL.
 
 ![Knight's Vigil menu — the demo knight at work behind the panels](docs/screenshots/menu-1280x720.png)
 
 ![Board gameplay — leaping the knight across the moonlit terrace](docs/screenshots/gameplay-1280x720.png)
 
-12 hand-crafted boards with solver-certified pars in a strictly increasing difficulty curve (par 4 → 32; the terrace grows 8×8 → 9×9 → 10×10 → 12×12), a live animated menu (a demo knight leaps the solver route behind the panels), full feedback bundles for every event (leap arc with lantern sway / shrine-light chime + glint / named denials / clear bell / torch-out fail / restart — lit shrines flame, the home banner brightens when the last shrine is lit), Web Audio SFX + generative vigil music that lifts as shrines are lit, particles / trauma shake / hit-stop, per-board best scores with S/A/B clear ranks, accessibility toggles, and bot-verified sim rules. **Depth systems are seeded, not live:** oil flasks (refill +6 torch once per vigil) and rival patrols (per-board schedules; landing on an attacked square on a patrol turn fails the vigil) are defined and unit-tested in `physics.js` but locked in the UI as "?" chips — M4 unlocks them. Every board from #2 onward draws its rival/flask seeds so M4 can switch them on without redrawing the terrace.
+12 hand-crafted boards with solver-certified pars in a rising difficulty curve (full-rules par 4 → 34; the terrace grows 8×8 → 9×9 → 10×10 → 12×12), a live animated menu (a demo knight leaps the solver route behind the panels), full feedback bundles for every event (leap arc with lantern sway / shrine-light chime + glint / named denials / clear bell / torch-out fail / restart — lit shrines flame, the home banner brightens when the last shrine is lit), Web Audio SFX + generative vigil music that lifts as shrines are lit, particles / trauma shake / hit-stop, per-board best scores with S/A/B clear ranks, accessibility toggles, and bot-verified sim rules. **Depth systems (M4, live):** oil flasks refill +6 torch once per vigil (Boards 4+; budgets are set below the no-flask par so flask routing decides the late game) and rival patrols run on per-board schedules (Boards 7+; on a patrol leap, rival-attacked squares are crimson-ringed death). The systems interact: flask routing changes your arrival timing against the patrol clock, and patrol timing changes which shrine order you can afford.
 
 ## How to play
 
 - **Leap in knight moves** — click a highlighted landing square, or move the cursor with arrow keys / WASD and press Enter. The knight leaps two squares then one to the side, jumping over rubble. Discrete taps only, never holds. Every successful leap costs **1 torch**.
 - **Landing on a shrine lights it.** Light **every shrine**, then leap back onto the **home banner square** to clear the board. The home banner brightens when the last shrine is lit.
 - Rubble blocks a landing — denied leaps cost nothing and always name the reason ("Not a knight's leap", "Rubble", "Off the board"). There is **no route preview**: reading the board is the skill. Restart is instant with a full torch — failure is cheap.
+- **Oil flasks (Board 4+):** land on an amber flask to refill **+6 torch**, once per flask. Late budgets sit below the no-flask par — the beeline runs dark; route through the flask.
+- **Rival patrols (Board 7+):** obsidian rival knights patrol every 5th/4th/3rd leap. On a patrol leap, landing on a square a rival attacks (crimson ring) ends the vigil. The HUD patrol chip counts down to the next patrol leap.
 - Score: 1000 for the clear + 500 per shrine + 50 per torch left over. Best score and rank (S within 1 leap of par · A within 4 · B any other clear) are saved per board; clearing unlocks the next.
 
 ## Boards (12)
@@ -24,15 +26,15 @@ A 3D knight's-tour shrine puzzle built with Three.js. Leap the lantern knight ac
 | 1 | First Vigil | 8×8 | 1 | 4 | 10 | Teaching board — one shrine out-and-back with one turn, open terrace, no dead ends to die in |
 | 2 | The Broken Colonnade | 8×8 | 2 | 10 | 16 | Two shrines split by a rubble colonnade; route around the broken stone |
 | 3 | The Moonlit Court | 8×8 | 3 | 14 | 20 | Three shrines around the court; ordering matters |
-| 4 | The Sunken Steps | 8×8 | 3 | 16 | 22 | Two rubble steps cut the terrace; choose your landing side |
-| 5 | The Flooded Cloister | 8×8 | 4 | 18 | 24 | Four shrines at the cloister corners; the beeline loops |
-| 6 | The Watchtower Court | 8×8 | 4 | 20 | 26 | Home in the corner — only two leaps out, every return earned |
-| 7 | The Shattered Arcade | 9×9 | 4 | 22 | 28 | Collapsed arcades wall the terrace into bands; leap the rubble rows |
-| 8 | The Drowned Chapel | 9×9 | 6 | 24 | 30 | Six shrines in the chapel dark; order is everything |
-| 9 | The Starless Nave | 10×10 | 5 | 26 | 32 | Wider starless nave, two rubble walls, five shrines |
-| 10 | The Hollow Bastion | 10×10 | 8 | 28 | 34 | Eight shrines ring the bastion; a long vigil, waste no leap |
-| 11 | The Penitent Maze | 10×10 | 8 | 30 | 36 | Eight shrines behind broken walls; commit to a tour |
-| 12 | The Final Vigil | 12×12 | 8 | 32 | 38 | The terrace at full extent; eight shrines, one torch |
+| 4 | The Sunken Steps | 8×8 | 3 | 18 | 15 (+6 flask) | Two rubble steps cut the terrace; first live oil flask — the beeline runs dark |
+| 5 | The Flooded Cloister | 8×8 | 4 | 20 | 17 (+6 flask) | Four shrines at the cloister corners; the flask is part of the tour |
+| 6 | The Watchtower Court | 8×8 | 4 | 22 | 19 (+6 flask) | Home in the corner — only two leaps out; the flask nook is the lifeline |
+| 7 | The Shattered Arcade | 9×9 | 4 | 24 | 21 (+6 flask) | Collapsed arcades wall the terrace into bands; first rival patrol (every 5th leap) |
+| 8 | The Drowned Chapel | 9×9 | 6 | 26 | 23 (+6 flask) | Six shrines in the chapel dark; patrol every 5th leap, flask mid-court |
+| 9 | The Starless Nave | 10×10 | 5 | 28 | 25 (+6 flask) | Wider starless nave, two rubble walls; patrols tighten to every 3rd leap |
+| 10 | The Hollow Bastion | 10×10 | 8 | 28 | 27 (+12 flasks) | Eight shrines ring the bastion; two rivals patrol every 4th leap |
+| 11 | The Penitent Maze | 10×10 | 8 | 30 | 29 (+12 flasks) | Eight shrines behind broken walls; patrols every 3rd leap, flask to flask |
+| 12 | The Final Vigil | 12×12 | 8 | 34 | 31 (+12 flasks) | The terrace at full extent; eight shrines, two flasks, patrols every 3rd leap |
 
 ## Design rules
 
