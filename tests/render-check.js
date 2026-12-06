@@ -1,4 +1,4 @@
-// Knight's Vigil v0.2.1 — headless browser render check.
+// Knight's Vigil v0.3.0 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless browser,
 // and asserts the M1 build by hook and by eye:
 //   - the menu renders over a LIVE demo (a demo knight leaps the
@@ -159,10 +159,10 @@ try {
     const primaries = [...document.querySelectorAll('#menu button.primary')];
     return primaries.length === 1 && primaries[0].id === 'btn-play';
   }));
-  check('menu shows the game version (live version verifiable by eye)', /Knight's Vigil v0\.2\.1/.test(menuText), menuText.slice(0, 200));
+  check('menu shows the game version (live version verifiable by eye)', /Knight's Vigil v0\.3\.0/.test(menuText), menuText.slice(0, 200));
   check('no engine text on the player-facing menu', !/three\.js|webgl/i.test(menuText.replace(/needs WebGL/i, '')));
   check('menu lists 12 boards (M2)', await page.evaluate(() => window.__vigil.boards().length === 12));
-  check('hook reports version 0.2.1', await page.evaluate(() => window.__vigil.version === '0.2.1'));
+  check('hook reports version 0.3.0', await page.evaluate(() => window.__vigil.version === '0.3.0'));
   check('hook certifies pars 4/10/14/16/18/20/22/24/26/28/30/32 (strictly increasing)', await page.evaluate(() => {
     const bs = window.__vigil.boards();
     const want = [4, 10, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32];
@@ -287,6 +287,64 @@ try {
   check('a rubble landing is denied with a named reason',
     rubble.leaps === 1 && /rubble/i.test(rubble.toast), JSON.stringify(rubble));
 
+  // ---- M3 feel & juice: every event's bundle, toast lifecycle,
+  // lantern gutter, banner wave, music lift. ----
+  const m3 = await page.evaluate(() => {
+    const out = {};
+    window.__vigil.startBoard(1);
+    window.__vigil.leap(2, 7); // not a knight's leap from home (1,7)
+    out.deniedToast = window.__vigil.feel().toastVisible;
+    out.deniedReason = window.__vigil.feel().lastDenied;
+    window.__vigil.leap(3, 6); // legal leap
+    out.toastClearedOnSuccess = !window.__vigil.feel().toastVisible;
+    out.landRingOnLeap = window.__vigil.feel().landRing;
+    out.lastDeniedCleared = window.__vigil.feel().lastDenied === null;
+    const homeBefore = window.__vigil.feel().fxCounts.home;
+    window.__vigil.leap(1, 7); // home early, shrine still dark
+    out.homeBundle = window.__vigil.feel().fxCounts.home > homeBefore;
+    out.homeToast = /Home waits/.test(document.getElementById('hud-toast').textContent);
+    window.__vigil.leap(3, 6);
+    const lightBefore = window.__vigil.feel().fxCounts.light;
+    window.__vigil.leap(1, 5); // the shrine
+    const f = window.__vigil.feel();
+    out.lightBundle = f.fxCounts.light > lightBefore && f.particlesAlive > 0 && f.trauma > 0.15 && f.glint;
+    out.allLitToast = /Leap home/.test(document.getElementById('hud-toast').textContent);
+    return out;
+  });
+  check('M3 denial toast appears + reason recorded', m3.deniedToast && m3.deniedReason === 'notleap', JSON.stringify(m3));
+  check('M3 denial toast clears on successful leap (M2 carry-over)', m3.toastClearedOnSuccess && m3.lastDeniedCleared, JSON.stringify(m3));
+  check('M3 landing ring pulses on leap', m3.landRingOnLeap, JSON.stringify(m3));
+  check('M3 home-early bundle + named toast', m3.homeBundle && m3.homeToast, JSON.stringify(m3));
+  check('M3 shrine-light bundle complete same tick (counter+particles+trauma+glint)', m3.lightBundle, JSON.stringify(m3));
+  check('M3 all-lit toast calls the knight home', m3.allLitToast, JSON.stringify(m3));
+  await page.evaluate(() => { window.__vigil.startBoard(1); window.__vigil.leap(2, 7); });
+  check('M3 denial toast visible before expiry', await page.evaluate(() => window.__vigil.feel().toastVisible));
+  await page.waitForFunction(() => !window.__vigil.feel().toastVisible, null, { timeout: 5000 });
+  check('M3 denial toast expires on its own', true);
+  const gutter = await page.evaluate(() => {
+    window.__vigil.startBoard(1);
+    for (let i = 0; i < 7; i++) window.__vigil.leap(i % 2 === 0 ? 3 : 1, i % 2 === 0 ? 6 : 7);
+    return { torch: window.__vigil.info().torch, phase: window.__vigil.info().phase };
+  });
+  await page.waitForFunction(() => window.__vigil.feel().lantern && window.__vigil.feel().lantern.low, null, { timeout: 30000 });
+  const gutterFeel = await page.evaluate(() => ({ feel: window.__vigil.feel(), lowClass: document.body.classList.contains('low-torch') }));
+  check('M3 lantern gutters at torch 3 (low state + night closes in)',
+    gutter.torch === 3 && gutterFeel.feel.lantern && gutterFeel.feel.lantern.low && gutterFeel.lowClass, JSON.stringify(gutterFeel));
+  check('M3 lantern tracks torch fraction (0.3 at 3/10)', gutterFeel.feel.lantern && Math.abs(gutterFeel.feel.lantern.frac - 0.3) < 0.01, JSON.stringify(gutterFeel.feel.lantern));
+  const sway1 = await page.evaluate(() => window.__vigil.feel().bannerPhase);
+  await page.waitForFunction((p) => window.__vigil.feel().bannerPhase > p, sway1, { timeout: 30000 }).catch(() => {});
+  const sway2 = await page.evaluate(() => window.__vigil.feel().bannerPhase);
+  check('M3 home banner cloth waves (phase advances)', sway2 > sway1, `${sway1} -> ${sway2}`);
+  const lift2 = await page.evaluate(() => {
+    window.__vigil.startBoard(2);
+    const sol = window.__vigil.solution(2);
+    for (const d of sol.path) { window.__vigil.leap(d.x, d.y); if (window.__vigil.info().lit >= 2) break; }
+    return { lit: window.__vigil.info().lit, audio: window.__vigil.audio() };
+  });
+  check('M3 music lifts further at 2 shrines (3 voices, lift 4)', lift2.lit === 2 && lift2.audio.voices === 3 && lift2.audio.lift === 4, JSON.stringify(lift2));
+  await page.evaluate(() => window.__vigil.restart());
+  await page.waitForFunction(() => window.__vigil.state.phase === 'playing' && window.__vigil.info().leaps === 0, null, { timeout: 5000 });
+
   // Locked depth-system slots name their locks.
   await page.click('#chip-flasks');
   await page.waitForTimeout(200);
@@ -348,9 +406,11 @@ try {
   await page.waitForFunction(() => window.__vigil.state.phase === 'pause', null, { timeout: 5000 });
   await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'btn-resume', null, { timeout: 15000 }).catch(() => {});
   check('pause focuses Resume', await page.evaluate(() => document.activeElement && document.activeElement.id === 'btn-resume'));
+  check('M3 music holds during pause', await page.evaluate(() => window.__vigil.audio().musicPlaying === false));
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => window.__vigil.state.phase === 'playing', null, { timeout: 5000 });
   check('Enter resumes from pause', true);
+  check('M3 music resumes after pause', await page.evaluate(() => window.__vigil.audio().musicPlaying === true));
 
   // Torch fail: pace the torch away without coming home lit.
   await page.evaluate(() => window.__vigil.startBoard(1));
@@ -363,6 +423,11 @@ try {
     window.__vigil.feel().fxCounts.fail >= 1 &&
     !document.getElementById('gameover').classList.contains('hidden') &&
     /Torch Went Out/.test(document.getElementById('gameover-title').textContent)));
+  await page.waitForFunction(() => window.__vigil.feel().lantern && window.__vigil.feel().lantern.dead, null, { timeout: 30000 }).catch(() => {});
+  check('M3 lantern dies with the torch (light out, music stopped)', await page.evaluate(() => {
+    const f = window.__vigil.feel();
+    return f.lantern && f.lantern.dead && f.lanternLight === 0 && window.__vigil.audio().musicPlaying === false;
+  }), JSON.stringify(await page.evaluate(() => window.__vigil.feel())));
   await shot(page, 'fail-1280x720.png');
   await page.click('#btn-retry');
   await page.waitForFunction(() => window.__vigil.state.phase === 'playing' && window.__vigil.info().leaps === 0, null, { timeout: 5000 });

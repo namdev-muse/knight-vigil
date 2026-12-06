@@ -1,4 +1,4 @@
-// Knight's Vigil v0.2.1 — bot harness (anti-slop gates).
+// Knight's Vigil v0.3.0 — bot harness (anti-slop gates).
 // Run: node tests/bot.js
 //
 // Gates:

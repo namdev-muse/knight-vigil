@@ -1,4 +1,4 @@
-// Knight's Vigil v0.2.1 — size sweep screenshots.
+// Knight's Vigil v0.3.0 — size sweep screenshots.
 // Serves the game dir over local HTTP and captures the menu + gameplay
 // at 1280x720, 2560x1080 and 1080x2340 (portrait), plus boards 2,
 // 3, 8 (mid) and 12 (late 12x12) and a fail state at 1280x720
@@ -177,6 +177,24 @@ try {
       });
       await page.waitForTimeout(900);
       await page.screenshot({ timeout: 300000, path: path.join(SHOTS_DIR, 'board12-1280x720.png') });
+      // M3 motion sequence: the leap arc + landing ring, 3 frames
+      // across one leap (anticipation -> impact -> aftermath).
+      await page.goto(`http://127.0.0.1:${port}/?board=1`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+      await page.waitForFunction(() => window.__vigil.state.phase === 'playing', null, { timeout: 60000 });
+      await page.evaluate(() => window.__vigil.leap(3, 6));
+      await page.waitForTimeout(140);
+      await page.screenshot({ timeout: 300000, path: path.join(SHOTS_DIR, 'motion-leap-1-1280x720.png') });
+      await page.waitForTimeout(160);
+      await page.screenshot({ timeout: 300000, path: path.join(SHOTS_DIR, 'motion-leap-2-1280x720.png') });
+      await page.waitForTimeout(220);
+      await page.screenshot({ timeout: 300000, path: path.join(SHOTS_DIR, 'motion-leap-3-1280x720.png') });
+      // M3 low-torch state: lantern guttering, night closed in.
+      await page.evaluate(() => {
+        window.__vigil.startBoard(1);
+        for (let i = 0; i < 8; i++) window.__vigil.leap(i % 2 === 0 ? 3 : 1, i % 2 === 0 ? 6 : 7);
+      });
+      await page.waitForTimeout(700);
+      await page.screenshot({ timeout: 300000, path: path.join(SHOTS_DIR, 'lowtorch-1280x720.png') });
       // Fail state: pace out the torch, capture the game-over screen.
       await page.goto(`http://127.0.0.1:${port}/?board=1`, { waitUntil: 'domcontentloaded', timeout: 90000 });
       await page.waitForFunction(() => window.__vigil.state.phase === 'playing', null, { timeout: 60000 });
