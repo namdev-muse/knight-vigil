@@ -1,5 +1,14 @@
 # Knight's Vigil — devlog
 
+## v0.2.1 — M2 playtest fixes (2026-12-06, live)
+
+The M2 hand playtest cleared Board 4 at par (S) and Board 8 (A) — FUN GO — but reported Board 12's top-right corner shrine as unreachable. Checked against the shipped sim: the shrine at (11,0) is a legal knight leap from both (9,1) and (10,2), and the solver route uses (9,1) → (11,0) — not a sim bug; the 12×12 perspective rows are simply easy to miscount by eye (the playtester flagged the same). The real friction underneath it is fixed here:
+
+- Shrine-aware mouse raycast: clicking a brazier's bowl/pedestal now leaps to the shrine's own square instead of the floor square behind it.
+- A successful leap clears any lingering denial toast immediately (stale "Not a knight's leap" no longer outlives the leap).
+- Terrace size is stated in the HUD and on board cards (8×8 / 9×9 / 10×10 / 12×12) so the growing board never surprises.
+- Render-check now asserts the corner shrine by real keyboard (cursor + Enter) and real mouse click in CI, so the claim stays refuted.
+
 ## v0.2.0 — M2 board craft (2026-12-06, live)
 
 Twelve boards. The M1 live playtest (all 3 boards cleared by hand, FUN GO) left two tuning notes — torch budgets too generous (7–9 spare) and Rank S too easy — and M2 answers both while growing the terrace.
