@@ -1,5 +1,15 @@
 # Knight's Vigil — devlog
 
+## v0.4.0 — M4 depth systems (2026-12-06, live)
+
+The two seeded systems switch on, tuned so one-strategy play provably fails:
+
+- **Oil flasks live (Boards 4–12):** landing on an amber flask refills +6 torch, once per flask per vigil. Budgets now sit one torch below the cold no-flask par, so the beeline tour runs dark — the flask detour (+2 leaps on most boards) is part of every late tour. The no-flask solver finds no route at all on Boards 4–12 (bot gate). Drained flasks go grey and empty in the world; the HUD chip counts flasks left.
+- **Rival patrols live (Boards 7–12):** obsidian rivals patrol every 5th (B7–8), 3rd (B9, B11, B12) or 4th (B10) leap. On a patrol leap, landing on a rival-attacked square ends the vigil. The patrol chip counts down (PATROL IN n → PATROL NEXT LEAP, pulsing crimson), legal-move rings on attacked squares burn crimson on a patrol-next leap, and rivals carry a crimson banner + RIVAL nameplate. Patrol-blind solver routes replayed through the real leap hook are caught on Boards 9, 10 and 12 (bot gate); Boards 7–8 teach the system gently, Board 11's open terrace lets a blind route through — its gate is the flask economy plus the maze walls, stated honestly.
+- **Systems interact:** flask routing changes arrival timing against the patrol clock; patrol timing changes which shrine order is affordable. Full-rules solver pars: 4/10/14/18/20/22/24/26/28/28/30/34 (B9/B10 plateau at 28 — B10 adds a second rival and eight shrines). Two flasks were repositioned during tuning (B8 → mid-court, B9 → south nave) so the detour costs real leaps instead of riding the optimal route for free.
+- **M3 carry-over closed:** clicking into the open night off the board now names the denial ("Off the board") instead of silence.
+- Tests: smoke 192/192, bot gates pass (decision bot clears all 12 at par; no-flask, patrol-blind, greedy, spam and random 0/50 bots all lose where gated), render-check asserts the flask refill bundle, patrol telegraph, and a deliberate rival catch.
+
 ## v0.3.0 — M3 feel & juice (2026-12-06, live)
 
 The full feedback tier, audited event by event and made readable in the world, not just in numbers:
