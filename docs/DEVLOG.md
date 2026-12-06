@@ -1,5 +1,16 @@
 # Knight's Vigil — devlog
 
+## v0.3.0 — M3 feel & juice (2026-12-06, live)
+
+The full feedback tier, audited event by event and made readable in the world, not just in numbers:
+
+- **The lantern is the torch gauge**: the knight's lantern flame shrinks as torch drains, sputters at 3 or less (with the night closing in around the vignette and the low-torch heartbeat), and dies with the vigil on a torch-out fail — the music dies with it.
+- **Home banner states in motion**: the banner cloth now ripples in the night air, and quickens when every shrine is lit, on top of the lamp/banner brightening and the clear flare.
+- **Landing ring**: every successful leap lands with a dust pulse on the square the knight now occupies (where things ARE, never where they should go).
+- **Denials sound like what refused you**: rubble clunks like stone, off-board whooshes into open night, a non-leap thuds — and the toast still names the reason in words. The M2 carry-over is closed: render-check now asserts the denial toast appears, clears the instant a leap succeeds, and expires on its own.
+- **Music breathes with the game**: generative lute/pad voices lift per shrine lit (1 → 2 → 3 voices), hold during pause, and stop when the torch dies.
+- Render-check asserts every event's bundle same-tick (counter + particles + trauma + glint), the lantern gutter at torch 3, the dead lantern + stopped music on fail, and the 2-shrine music lift. Size sweep adds a 3-frame leap motion sequence and a low-torch state shot.
+
 ## v0.2.1 — M2 playtest fixes (2026-12-06, live)
 
 The M2 hand playtest cleared Board 4 at par (S) and Board 8 (A) — FUN GO — but reported Board 12's top-right corner shrine as unreachable. Checked against the shipped sim: the shrine at (11,0) is a legal knight leap from both (9,1) and (10,2), and the solver route uses (9,1) → (11,0) — not a sim bug; the 12×12 perspective rows are simply easy to miscount by eye (the playtester flagged the same). The real friction underneath it is fixed here:
