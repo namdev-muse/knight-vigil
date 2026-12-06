@@ -1,4 +1,4 @@
-// Knight's Vigil v0.2.0 — smoke tests for the pure sim (physics.js).
+// Knight's Vigil v0.2.1 — smoke tests for the pure sim (physics.js).
 // Run: node tests/smoke.js
 import {
   VERSION, SAVE_KEY, BOARDS, boardById, parseBoard, createRun, startRun, leap,
@@ -15,7 +15,7 @@ function check(name, cond, extra) {
 }
 
 console.log('smoke: Knight\'s Vigil ' + VERSION);
-check('version is 0.2.0', VERSION === '0.2.0', VERSION);
+check('version is 0.2.1', VERSION === '0.2.1', VERSION);
 check('save key is knight-vigil-save-v1', SAVE_KEY === 'knight-vigil-save-v1', SAVE_KEY);
 
 // --- board data sanity -----------------------------------------------------------

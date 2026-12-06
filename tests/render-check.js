@@ -1,4 +1,4 @@
-// Knight's Vigil v0.2.0 — headless browser render check.
+// Knight's Vigil v0.2.1 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless browser,
 // and asserts the M1 build by hook and by eye:
 //   - the menu renders over a LIVE demo (a demo knight leaps the
@@ -159,10 +159,10 @@ try {
     const primaries = [...document.querySelectorAll('#menu button.primary')];
     return primaries.length === 1 && primaries[0].id === 'btn-play';
   }));
-  check('menu shows the game version (live version verifiable by eye)', /Knight's Vigil v0\.2\.0/.test(menuText), menuText.slice(0, 200));
+  check('menu shows the game version (live version verifiable by eye)', /Knight's Vigil v0\.2\.1/.test(menuText), menuText.slice(0, 200));
   check('no engine text on the player-facing menu', !/three\.js|webgl/i.test(menuText.replace(/needs WebGL/i, '')));
   check('menu lists 12 boards (M2)', await page.evaluate(() => window.__vigil.boards().length === 12));
-  check('hook reports version 0.2.0', await page.evaluate(() => window.__vigil.version === '0.2.0'));
+  check('hook reports version 0.2.1', await page.evaluate(() => window.__vigil.version === '0.2.1'));
   check('hook certifies pars 4/10/14/16/18/20/22/24/26/28/30/32 (strictly increasing)', await page.evaluate(() => {
     const bs = window.__vigil.boards();
     const want = [4, 10, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32];
@@ -399,6 +399,44 @@ try {
     return i.total === 8 && b.cols === 12 && b.rows === 12 && i.budget === 38 && i.torch === 38;
   }));
   await shot(page, 'board12-1280x720.png');
+
+  // Corner shrine (11,0) reachable by real keyboard + real mouse
+  // (the M2 hand playtest claimed it unreachable — refuted here:
+  // solver predecessor (9,1) -> (11,0) is a legal knight leap).
+  const cornerIdx = await page.evaluate(() => {
+    const sol = window.__vigil.solution(12);
+    const i = sol.path.findIndex((p) => p.x === 11 && p.y === 0);
+    for (const d of sol.path.slice(0, i)) window.__vigil.leap(d.x, d.y);
+    return i;
+  });
+  check('solver route reaches the corner predecessor (9,1)', await page.evaluate(() => {
+    const k = window.__vigil.info().knight;
+    return k.x === 9 && k.y === 1;
+  }));
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction((n) => window.__vigil.info().leaps === n, cornerIdx + 1, { timeout: 15000 });
+  check('real keyboard leap lights the corner shrine (11,0)', await page.evaluate(() => {
+    const i = window.__vigil.info();
+    const s = i.shrines.find((q) => q.x === 11 && q.y === 0);
+    return i.knight.x === 11 && i.knight.y === 0 && s && s.lit;
+  }));
+  await page.evaluate((n) => {
+    window.__vigil.startBoard(12);
+    const sol = window.__vigil.solution(12);
+    for (const d of sol.path.slice(0, n)) window.__vigil.leap(d.x, d.y);
+  }, cornerIdx);
+  await page.waitForFunction(() => window.__vigil.feel().trauma === 0, null, { timeout: 20000 }).catch(() => {});
+  await page.waitForTimeout(600);
+  const cornerPoint = await page.evaluate(() => window.__vigil.cellScreen(11, 0));
+  await page.mouse.click(cornerPoint.x, cornerPoint.y);
+  await page.waitForFunction((n) => window.__vigil.info().leaps === n, cornerIdx + 1, { timeout: 15000 });
+  check('real mouse click leaps onto the corner shrine (11,0)', await page.evaluate(() => {
+    const i = window.__vigil.info();
+    return i.knight.x === 11 && i.knight.y === 0;
+  }));
 
   await page.goto(`http://127.0.0.1:${port}/?unlock=1`, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await page.waitForFunction(() => window.__vigil && window.__vigil.state.phase === 'menu', null, { timeout: 60000 });
